@@ -12,11 +12,12 @@ const STATUSES: readonly TrackStatus[] = ['ok', 'missing', 'error']
 const MAX_LIMIT = 500
 const MAX_GET_MANY = 1000
 
-const SELECT_ROW = /* sql */ `
+export const SELECT_TRACK_ROW = /* sql */ `
   SELECT t.id, t.title, t.artist_id AS artistId, ar.name AS artistName,
          t.album_id AS albumId, al.title AS albumTitle, t.genre,
          t.track_no AS trackNo, t.disc_no AS discNo, t.year,
-         t.duration_ms AS durationMs, t.file_name AS fileName, t.status
+         t.duration_ms AS durationMs, t.file_name AS fileName, t.status,
+         NULLIF(al.cover_path, '') AS coverKey
   FROM tracks t
   JOIN artists ar ON ar.id = t.artist_id
   LEFT JOIN albums al ON al.id = t.album_id
@@ -49,7 +50,7 @@ export function listTracks(db: DB, input: unknown): { items: TrackRow[]; total: 
 
   const items = db
     .prepare(
-      `${SELECT_ROW}
+      `${SELECT_TRACK_ROW}
        WHERE (@status IS NULL OR t.status = @status)
        ORDER BY ${SORT_SQL[q.sort]} ${dir}, t.id ASC
        LIMIT @limit OFFSET @offset`
@@ -72,9 +73,26 @@ export function getTracks(db: DB, input: unknown): TrackRow[] {
   if (ids.length === 0) return []
 
   const rows = db
-    .prepare(`${SELECT_ROW} WHERE t.id IN (SELECT value FROM json_each(?))`)
+    .prepare(`${SELECT_TRACK_ROW} WHERE t.id IN (SELECT value FROM json_each(?))`)
     .all(JSON.stringify(ids)) as TrackRow[]
 
   const byId = new Map(rows.map((row) => [row.id, row]))
   return ids.flatMap((id) => byId.get(id) ?? [])
+}
+
+/** Id lagu yang bisa diputar (status ≠ missing), urutannya sama seperti listTracks. */
+export function listTrackIds(db: DB, input: unknown): number[] {
+  const r = requireRecord(input, 'req')
+  const sort = requireOneOf(r.sort, 'sort', TRACK_SORTS)
+  const dir = requireOneOf(r.dir, 'dir', ['asc', 'desc'] as const) === 'asc' ? 'ASC' : 'DESC'
+  return db
+    .prepare(
+      `SELECT t.id FROM tracks t
+       JOIN artists ar ON ar.id = t.artist_id
+       LEFT JOIN albums al ON al.id = t.album_id
+       WHERE t.status <> 'missing'
+       ORDER BY ${SORT_SQL[sort]} ${dir}, t.id ASC`
+    )
+    .pluck()
+    .all() as number[]
 }

@@ -1,10 +1,18 @@
 // Sumber kebenaran kontrak IPC. Ubah file ini dulu, baru implementasi.
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
 //   'search:*' (M1), 'playlist:*' (M2), 'eq:*' / 'settings:*' (M3)
-// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6)
+// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'albums:*', 'artists:*' (0.7)
 
 import type { QueueSnapshot } from './queue'
-import type { LibraryFolder, TrackListQuery, TrackRow } from './types'
+import type {
+  AlbumRow,
+  AlbumSort,
+  ArtistRow,
+  LibraryFolder,
+  TrackListQuery,
+  TrackRow,
+  TrackSort
+} from './types'
 
 export type ErrorCode =
   | 'NOT_FOUND'
@@ -37,6 +45,20 @@ export interface InvokeContract {
   'tracks:list': { req: TrackListQuery; res: { items: TrackRow[]; total: number } }
   /** Hasil mengikuti urutan `ids`; id yang tidak ada dilewati. Maks 1000 id. */
   'tracks:getMany': { req: { ids: number[] }; res: TrackRow[] }
+  /** Id lagu yang bisa diputar (status ≠ missing), urutan sama seperti tracks:list. Untuk "putar dari sini". */
+  'tracks:ids': { req: { sort: TrackSort; dir: 'asc' | 'desc' }; res: number[] }
+
+  /** Semua album (tanpa paging; jumlah album jauh lebih kecil dari lagu). */
+  'albums:list': { req: { sort: AlbumSort; dir: 'asc' | 'desc' }; res: AlbumRow[] }
+  /** Lagu urut disc → track → judul. */
+  'albums:get': { req: { albumId: number }; res: { album: AlbumRow; tracks: TrackRow[] } }
+  /** Artis yang punya minimal satu lagu atau album, urut nama. */
+  'artists:list': { req: void; res: ArtistRow[] }
+  /** Album = album milik artis atau yang memuat lagunya. Lagu = lagu dengan artis ini. */
+  'artists:get': {
+    req: { artistId: number }
+    res: { artist: ArtistRow; albums: AlbumRow[]; tracks: TrackRow[] }
+  }
 
   /** Antrean terakhir yang disimpan; null bila belum ada / rusak. */
   'queue:load': { req: void; res: QueueSnapshot | null }
@@ -52,6 +74,8 @@ export interface EventContract {
     phase: 'walking' | 'reading' | 'done'
   }
   'library:changed': { added: number[]; updated: number[]; missing: number[]; removed: number[] }
+  /** Thumbnail cover selesai dibuat/dihapus untuk album-album ini. */
+  'library:coversChanged': { albumIds: number[] }
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -79,13 +103,19 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'library:rescan': true,
   'tracks:list': true,
   'tracks:getMany': true,
+  'tracks:ids': true,
+  'albums:list': true,
+  'albums:get': true,
+  'artists:list': true,
+  'artists:get': true,
   'queue:load': true,
   'queue:save': true
 }
 
 const EVENT_CHANNELS: Record<EventChannel, true> = {
   'library:scanProgress': true,
-  'library:changed': true
+  'library:changed': true,
+  'library:coversChanged': true
 }
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key)

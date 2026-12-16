@@ -4,7 +4,8 @@ import { AppError } from '../errors'
 import type { LibraryScanner } from '../scanner/manager'
 import { addFolder, listFolders, removeFolder } from '../services/library'
 import { loadQueue, saveQueue } from '../services/queue'
-import { getTracks, listTracks } from '../services/tracks'
+import { getAlbum, getArtist, listAlbums, listArtists } from '../services/albums'
+import { getTracks, listTrackIds, listTracks } from '../services/tracks'
 import { requireInt, requireRecord } from '../services/validate'
 import { broadcast, handle } from './register'
 
@@ -56,6 +57,12 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
 
   handle('tracks:list', (req) => listTracks(db, req))
   handle('tracks:getMany', (req) => getTracks(db, req))
+  handle('tracks:ids', (req) => listTrackIds(db, req))
+
+  handle('albums:list', (req) => listAlbums(db, req))
+  handle('albums:get', (req) => getAlbum(db, req))
+  handle('artists:list', () => listArtists(db))
+  handle('artists:get', (req) => getArtist(db, req))
 
   handle('queue:load', () => loadQueue(db))
   handle('queue:save', (req) => saveQueue(db, req))

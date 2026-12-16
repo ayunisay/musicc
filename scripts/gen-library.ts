@@ -10,8 +10,12 @@
  * Kasus tepi yang sengaja dibuat (bila count >= 50):
  *   ~2% tanpa tag sama sekali · ~1% file rusak (byte acak) · ~1% salinan identik di folder _duplikat
  *   · nama dengan aksen/Unicode · album kompilasi (album artist ≠ artist)
+ *
+ * Cover (tahap 0.7), per album bergiliran: 3/5 tertanam di tag (PNG), 1/5 file cover.png di folder,
+ * 1/5 tanpa cover.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { deflateSync } from 'node:zlib'
 import { join } from 'node:path'
 
 export interface DummyTags {
@@ -23,6 +27,8 @@ export interface DummyTags {
   track?: number
   trackTotal?: number
   year?: number
+  /** PNG/JPEG yang ditanam sebagai frame APIC (front cover). */
+  picture?: Buffer
 }
 
 // ---------- MP3 ----------
@@ -52,6 +58,71 @@ function textFrame(id: string, text: string): Buffer {
   return Buffer.concat([header, body])
 }
 
+/** Frame APIC ID3v2.3: encoding latin1, mime, tipe 3 (front cover), deskripsi kosong. */
+function apicFrame(image: Buffer): Buffer {
+  const mime = image[0] === 0x89 ? 'image/png' : 'image/jpeg'
+  const body = Buffer.concat([
+    Buffer.from([0x00]),
+    Buffer.from(mime + '\0', 'latin1'),
+    Buffer.from([0x03, 0x00]),
+    image
+  ])
+  const header = Buffer.alloc(10)
+  header.write('APIC', 0, 'latin1')
+  header.writeUInt32BE(body.length, 4) // ID3v2.3: ukuran frame bukan syncsafe
+  return Buffer.concat([header, body])
+}
+
+// ---------- PNG ----------
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff
+  for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4)
+  len.writeUInt32BE(data.length)
+  const td = Buffer.concat([Buffer.from(type, 'latin1'), data])
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(td))
+  return Buffer.concat([len, td, crc])
+}
+
+/** PNG RGB 8-bit berwarna gradasi sederhana (ukuran file kecil karena mudah dikompres). */
+export function buildPng(width: number, height: number, rgb: [number, number, number]): Buffer {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8 // bit depth
+  ihdr[9] = 2 // truecolor RGB
+  const row = 1 + width * 3
+  const raw = Buffer.alloc(row * height)
+  for (let y = 0; y < height; y++) {
+    const shade = 0.6 + (0.4 * y) / height
+    raw[y * row] = 0 // filter: none
+    for (let x = 0; x < width; x++) {
+      const o = y * row + 1 + x * 3
+      raw[o] = Math.round(rgb[0] * shade)
+      raw[o + 1] = Math.round(rgb[1] * shade)
+      raw[o + 2] = Math.round(rgb[2] * shade)
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ])
+}
+
 export function buildId3(tags: DummyTags): Buffer {
   const frames: Buffer[] = []
   if (tags.title) frames.push(textFrame('TIT2', tags.title))
@@ -65,6 +136,7 @@ export function buildId3(tags: DummyTags): Buffer {
     )
   }
   if (tags.year) frames.push(textFrame('TYER', String(tags.year)))
+  if (tags.picture) frames.push(apicFrame(tags.picture))
   if (frames.length === 0) return Buffer.alloc(0)
 
   const body = Buffer.concat(frames)
@@ -282,6 +354,9 @@ export interface GenerateSummary {
   untagged: number
   corrupt: number
   duplicates: number
+  albums: number
+  coversEmbedded: number
+  coversFolder: number
 }
 
 export function generateLibrary(opts: GenerateOptions): GenerateSummary {
@@ -296,7 +371,16 @@ export function generateLibrary(opts: GenerateOptions): GenerateSummary {
   const safe = (s: string): string => s.replace(FS_UNSAFE, '_')
 
   const edgeCases = opts.count >= 50
-  const summary: GenerateSummary = { files: 0, tagged: 0, untagged: 0, corrupt: 0, duplicates: 0 }
+  const summary: GenerateSummary = {
+    files: 0,
+    tagged: 0,
+    untagged: 0,
+    corrupt: 0,
+    duplicates: 0,
+    albums: 0,
+    coversEmbedded: 0,
+    coversFolder: 0
+  }
   let variant = 0
   let produced = 0
 
@@ -309,6 +393,22 @@ export function generateLibrary(opts: GenerateOptions): GenerateSummary {
     const trackTotal = Math.min(4 + Math.floor(rnd() * 12), opts.count - produced)
     const dir = join(opts.outDir, safe(albumArtist), safe(`${album} (${year})`))
     mkdirSync(dir, { recursive: true })
+
+    // Cover bergiliran per album (tidak memakai rnd supaya isi pustaka lama tetap sama per seed).
+    const coverMode = (['embedded', 'embedded', 'embedded', 'folder', 'none'] as const)[
+      summary.albums % 5
+    ]
+    const hue = (summary.albums * 47) % 360
+    const color: [number, number, number] = [
+      Math.round(127 + 127 * Math.cos((hue * Math.PI) / 180)),
+      Math.round(127 + 127 * Math.cos(((hue - 120) * Math.PI) / 180)),
+      Math.round(127 + 127 * Math.cos(((hue + 120) * Math.PI) / 180))
+    ]
+    const picture = coverMode === 'none' ? undefined : buildPng(600, 600, color)
+    if (coverMode === 'folder') writeFileSync(join(dir, 'cover.png'), picture!)
+    summary.albums++
+    if (coverMode === 'embedded') summary.coversEmbedded++
+    if (coverMode === 'folder') summary.coversFolder++
 
     for (let track = 1; track <= trackTotal; track++, produced++) {
       const title = phrase(1 + Math.floor(rnd() * 4))
@@ -334,7 +434,8 @@ export function generateLibrary(opts: GenerateOptions): GenerateSummary {
             genre,
             track,
             trackTotal,
-            year
+            year,
+            picture: coverMode === 'embedded' ? picture : undefined
           },
           seconds,
           ++variant

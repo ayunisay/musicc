@@ -1,0 +1,36 @@
+import { useState } from 'react'
+import { coverUrl } from '../../../shared/media'
+
+interface Props {
+  albumId: number | null
+  coverKey: string | null
+  size: number
+  round?: boolean
+  label?: string
+}
+
+/** Thumbnail cover album; placeholder bila album tanpa cover atau gambarnya gagal dimuat. */
+export function Cover({ albumId, coverKey, size, round, label = '' }: Props): React.JSX.Element {
+  const [failedKey, setFailedKey] = useState<string | null>(null)
+  const cls = round ? 'cover round' : 'cover'
+  const style = { width: size, height: size }
+  if (albumId === null || !coverKey || failedKey === coverKey) {
+    return (
+      <div className={`${cls} placeholder`} style={style} role="img" aria-label={label}>
+        <span style={{ fontSize: Math.max(12, size * 0.35) }}>♪</span>
+      </div>
+    )
+  }
+  return (
+    <img
+      className={cls}
+      style={style}
+      src={coverUrl(albumId, coverKey)}
+      alt={label}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => setFailedKey(coverKey)}
+    />
+  )
+}

@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react'
+import type { EventContract } from '../../../shared/ipc-contract'
+import type { LibraryFolder } from '../../../shared/types'
+import { plural } from '../format'
+import { bumpLibraryVersion, useLibraryVersion } from '../library'
+import { useIpc } from '../useIpc'
+
+type ScanProgress = EventContract['library:scanProgress']
+
+function describeProgress(p: ScanProgress | undefined, f: LibraryFolder): string {
+  if (p && p.phase === 'walking') return `Menelusuri… ${p.scanned} file ditemukan`
+  if (p && p.phase === 'reading') return `Membaca tag… ${p.scanned}/${p.total ?? '?'}`
+  if (f.lastScannedAt) return `Terakhir dipindai ${new Date(f.lastScannedAt).toLocaleString()}`
+  return 'Belum dipindai'
+}
+
+/** Pengaturan: folder pustaka (pindahan dari layar sementara 0.1–0.6). */
+export function SettingsView(): React.JSX.Element {
+  const version = useLibraryVersion()
+  const [progress, setProgress] = useState<Record<number, ScanProgress>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [appVersion, setAppVersion] = useState<string | null>(null)
+
+  const folders = useIpc(() => window.api.invoke('library:listFolders'), 'folders', version)
+  const counts = useIpc(
+    async () => {
+      const [all, missing] = await Promise.all([
+        window.api.invoke('tracks:list', { offset: 0, limit: 1, sort: 'title', dir: 'asc' }),
+        window.api.invoke('tracks:list', {
+          offset: 0,
+          limit: 1,
+          sort: 'title',
+          dir: 'asc',
+          status: 'missing'
+        })
+      ])
+      if (!all.ok) return all
+      return {
+        ok: true as const,
+        data: { total: all.data.total, missing: missing.ok ? missing.data.total : 0 }
+      }
+    },
+    'counts',
+    version
+  )
+
+  useEffect(() => {
+    void window.api.invoke('app:ping').then((r) => r.ok && setAppVersion(r.data.version))
+    return window.api.on('library:scanProgress', (p) => {
+      setProgress((prev) => ({ ...prev, [p.folderId]: p }))
+      if (p.phase === 'done') bumpLibraryVersion() // perbarui "terakhir dipindai"
+    })
+  }, [])
+
+  const onAdd = async (): Promise<void> => {
+    const r = await window.api.invoke('library:addFolder')
+    if (!r.ok) return setError(r.error.message)
+    bumpLibraryVersion()
+  }
+
+  const onRescan = async (): Promise<void> => {
+    const r = await window.api.invoke('library:rescan', {})
+    if (!r.ok) setError(r.error.message)
+  }
+
+  const onRemove = async (folder: LibraryFolder): Promise<void> => {
+    if (
+      !confirm(
+        `Hapus folder ini dari pustaka?\n${folder.path}\n\nLagu di dalamnya ikut hilang dari pustaka (file di disk tidak dihapus).`
+      )
+    )
+      return
+    const r = await window.api.invoke('library:removeFolder', { folderId: folder.id })
+    if (!r.ok) return setError(r.error.message)
+    bumpLibraryVersion()
+  }
+
+  const list = folders.data ?? []
+  return (
+    <section className="view view-scroll settings" aria-label="Pengaturan">
+      <header className="view-head">
+        <h1>Pengaturan</h1>
+      </header>
+
+      {error && (
+        <p className="error" role="alert">
+          {error} <button onClick={() => setError(null)}>Tutup</button>
+        </p>
+      )}
+
+      <div className="row">
+        <h2>Folder pustaka</h2>
+        <div className="actions">
+          <button onClick={onRescan} disabled={list.length === 0}>
+            Pindai ulang
+          </button>
+          <button className="primary" onClick={onAdd}>
+            Tambah folder
+          </button>
+        </div>
+      </div>
+      {list.length === 0 ? (
+        <p className="muted">Belum ada folder. Tambahkan folder berisi file musik.</p>
+      ) : (
+        <ul className="folders">
+          {list.map((f) => (
+            <li key={f.id}>
+              <span>
+                {f.path}
+                <br />
+                <small className="muted">{describeProgress(progress[f.id], f)}</small>
+              </span>
+              <button onClick={() => onRemove(f)}>Hapus</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {counts.data && (
+        <p className="muted">
+          {plural(counts.data.total, 'lagu')}
+          {counts.data.missing > 0 && ` · ${plural(counts.data.missing, 'file hilang')}`}
+        </p>
+      )}
+
+      <h2>Tampilan</h2>
+      <p className="muted">Tema mengikuti pengaturan Windows (terang/gelap).</p>
+
+      <p className="muted small">Musicc {appVersion ? `v${appVersion}` : ''}</p>
+    </section>
+  )
+}

@@ -1,7 +1,7 @@
 import { protocol } from 'electron'
 import type { DB } from '../db/connection'
 import { MEDIA_SCHEME } from '../../shared/media'
-import { serveTrack } from './serve'
+import { serveMedia } from './serve'
 
 /** WAJIB dipanggil sebelum event `ready` (aturan Electron untuk scheme privileged). */
 export function registerMediaScheme(): void {
@@ -20,10 +20,10 @@ export function registerMediaScheme(): void {
 }
 
 /** Dipanggil setelah `ready` dan setelah DB terbuka. */
-export function handleMediaProtocol(db: DB): void {
+export function handleMediaProtocol(db: DB, coversDir: string): void {
   protocol.handle(MEDIA_SCHEME, async (request) => {
     try {
-      return await serveTrack(db, request)
+      return await serveMedia(db, coversDir, request)
     } catch (err) {
       console.error('[media]', request.url, err)
       return new Response('Kesalahan internal', { status: 500 })

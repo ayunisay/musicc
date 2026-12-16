@@ -21,6 +21,11 @@ export interface ScannerOptions {
   /** Jeda tenang setelah perubahan terakhir sebelum memindai ulang. */
   debounceMs?: number
   deps?: Partial<ScanDeps>
+  /**
+   * Dijalankan setelah setiap pemindaian folder, masih di dalam antrean pemindai
+   * (jadi dispose() ikut menunggunya). Dipakai untuk membuat thumbnail cover.
+   */
+  afterScan?: (result: ScanResult, isCancelled: () => boolean) => Promise<void>
 }
 
 const fileExists = (p: string): Promise<boolean> =>
@@ -174,6 +179,13 @@ export class LibraryScanner {
         missing: result.missing,
         removed: []
       })
+    }
+    if (this.opts.afterScan) {
+      try {
+        await this.opts.afterScan(result, () => this.disposed)
+      } catch (err) {
+        console.error('[scanner] afterScan gagal:', err)
+      }
     }
     return result
   }

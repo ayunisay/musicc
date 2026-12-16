@@ -39,3 +39,10 @@ export async function readMeta(path: string): Promise<ReadMetaResult> {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
+
+/** Gambar cover yang tertanam di tag (front cover bila ada); null bila tidak ada. */
+export async function readPicture(path: string): Promise<Uint8Array | null> {
+  const { parseFile, selectCover } = await loadMusicMetadata()
+  const { common } = await parseFile(path, { duration: false, skipPostHeaders: true })
+  return selectCover(common.picture)?.data ?? null
+}

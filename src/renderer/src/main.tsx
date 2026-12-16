@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { engine } from './audio/engine'
 import { player } from './audio/player'
+import { installMediaSession } from './mediaSession'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -13,4 +14,5 @@ createRoot(document.getElementById('root')!).render(
 )
 
 engine.warmUp()
+installMediaSession(engine, player)
 void player.restore()

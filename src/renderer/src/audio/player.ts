@@ -76,6 +76,12 @@ export class Player {
         this.setQueueState(removeTracks(this.snap.queue, new Set(c.removed)))
       void this.refreshTracks([...c.updated, ...c.missing])
     })
+    // Cover baru selesai dibuat → perbarui coverKey lagu aktif (bar Now Playing, Media Session).
+    window.api.on('library:coversChanged', (c) => {
+      const cur = this.snap.current
+      if (cur?.albumId != null && c.albumIds.includes(cur.albumId))
+        void this.refreshTracks([cur.id])
+    })
   }
 
   // ---------- state untuk React ----------
@@ -113,6 +119,32 @@ export class Player {
         this.snap.queue,
         tracks.map((t) => t.id),
         startIndex,
+        source
+      )
+    )
+  }
+
+  /**
+   * Seperti playTracks, tapi dengan id saja (mis. "putar semua" dari tabel 10.000 lagu).
+   * Info lagu diambil bertahap; `known` (lagu yang diklik) dipakai supaya judul langsung tampil.
+   */
+  playIds(ids: number[], startIndex: number, source: QueueSource, known: TrackRow[] = []): void {
+    this.remember(known)
+    this.skipBudget = ids.length
+    this.apply(setQueue(this.snap.queue, ids, startIndex, source))
+  }
+
+  /** Putar daftar lagu dalam urutan acak (mode acak dinyalakan), mulai dari lagu acak. */
+  playShuffled(tracks: TrackRow[], source: QueueSource): void {
+    if (tracks.length === 0) return
+    this.remember(tracks)
+    this.skipBudget = tracks.length
+    const start = Math.floor(Math.random() * tracks.length)
+    this.apply(
+      setQueue(
+        { ...this.snap.queue, shuffle: true },
+        tracks.map((t) => t.id),
+        start,
         source
       )
     )

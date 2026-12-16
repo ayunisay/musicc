@@ -1,9 +1,10 @@
 import { createReadStream } from 'fs'
-import { stat } from 'fs/promises'
+import { readFile, stat } from 'fs/promises'
 import { extname } from 'path'
 import { Readable } from 'stream'
 import type { DB } from '../db/connection'
-import { parseTrackUrl } from '../../shared/media'
+import { parseCoverUrl, parseTrackUrl } from '../../shared/media'
+import { thumbPath } from '../covers/covers'
 
 const CONTENT_TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
@@ -104,4 +105,46 @@ export async function serveTrack(db: DB, request: Request): Promise<Response> {
       : (Readable.toWeb(createReadStream(row.path, { start, end })) as ReadableStream<Uint8Array>)
 
   return new Response(body, { status: range ? 206 : 200, headers })
+}
+
+/** Menyajikan thumbnail untuk `musicc-media://cover/<albumId>?k=<key>`. */
+export async function serveCover(db: DB, coversDir: string, request: Request): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed')
+  const albumId = parseCoverUrl(request.url)
+  if (albumId === null) return text(400, 'URL cover tidak valid')
+
+  const name = db.prepare('SELECT cover_path FROM albums WHERE id = ?').pluck().get(albumId) as
+    string | null | undefined
+  const path = name ? thumbPath(coversDir, name) : null
+  if (!path) return text(404, 'Album tanpa cover')
+
+  let data: Buffer
+  try {
+    data = await readFile(path)
+  } catch {
+    return text(404, 'File cover tidak ditemukan')
+  }
+  return new Response(request.method === 'HEAD' ? null : new Uint8Array(data), {
+    status: 200,
+    headers: {
+      'Content-Type': 'image/jpeg',
+      'Content-Length': String(data.length),
+      // URL memuat coverKey yang berubah tiap thumbnail dibuat ulang → aman di-cache lama.
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      ...CORS
+    }
+  })
+}
+
+/** Router protokol: host menentukan jenis sumber daya. */
+export function serveMedia(db: DB, coversDir: string, request: Request): Promise<Response> {
+  let host: string
+  try {
+    host = new URL(request.url).hostname
+  } catch {
+    return Promise.resolve(text(400, 'URL media tidak valid'))
+  }
+  if (host === 'track') return serveTrack(db, request)
+  if (host === 'cover') return serveCover(db, coversDir, request)
+  return Promise.resolve(text(404, 'Sumber daya tidak dikenal'))
 }

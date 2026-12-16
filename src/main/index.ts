@@ -8,6 +8,9 @@ import { registerIpcHandlers } from './ipc/handlers'
 import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
 import { LibraryScanner } from './scanner/manager'
 import { chokidarWatch } from './scanner/watch'
+import { fsCoverStore, readFolderImage, resetNoCover, updateCovers } from './covers/covers'
+import { makeThumb } from './covers/native'
+import { readPicture } from './scanner/meta'
 
 // Harus sebelum app ready.
 registerMediaScheme()
@@ -63,8 +66,19 @@ app.whenReady().then(() => {
     return
   }
 
-  handleMediaProtocol(db)
-  scanner = new LibraryScanner(db, { emit: broadcast, watch: chokidarWatch })
+  const database = db
+  const coversDir = join(app.getPath('userData'), 'covers')
+  const coverDeps = { readPicture, readFolderImage, makeThumb, store: fsCoverStore(coversDir) }
+  handleMediaProtocol(database, coversDir)
+  scanner = new LibraryScanner(database, {
+    emit: broadcast,
+    watch: chokidarWatch,
+    afterScan: async (result, isCancelled) => {
+      resetNoCover(database, [...result.added, ...result.updated])
+      const { changed } = await updateCovers(database, coverDeps, { isCancelled })
+      if (changed.length > 0) broadcast('library:coversChanged', { albumIds: changed })
+    }
+  })
   registerIpcHandlers(db, scanner)
   createWindow()
   // Pindai ulang semua folder saat start (cepat bila tidak ada perubahan) + mulai memantau.

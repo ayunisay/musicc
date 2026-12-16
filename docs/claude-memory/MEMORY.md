@@ -1,0 +1,5 @@
+- [User profile](user-profile.md) — Indonesian speaker building Musicc; short approvals, picks recommended options
+- [Musicc status](project-musicc-status.md) — 0.7 pushed (64fbd7e) but not smoke-tested yet; next steps
+- [Git workflow](feedback-git-workflow.md) — commit only on request; user commits/pushes too, check git state first
+- [GitHub remote](reference-github-remote.md) — origin ayunisay/musicc main; no gh CLI
+- [Smoke testing](reference-smoke-testing.md) — Electron + CDP end-to-end test recipe with isolated user data

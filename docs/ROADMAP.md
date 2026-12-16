@@ -1,0 +1,72 @@
+# Roadmap — Musicc (pemutar musik offline)
+
+## Stack (diputuskan 2026-12-16)
+
+| Lapisan      | Pilihan                                                     |
+| ------------ | ----------------------------------------------------------- |
+| Shell        | Electron (target awal: Windows)                             |
+| Bahasa       | TypeScript di semua lapisan                                 |
+| Build        | electron-vite                                               |
+| UI           | React (+ `dnd-kit` untuk drag-and-drop)                     |
+| Database     | SQLite via `better-sqlite3` (FTS5 tersedia di build bawaan) |
+| Tag          | `music-metadata`                                            |
+| Watch folder | `chokidar`                                                  |
+| Audio        | Web Audio API di renderer                                   |
+| Tes          | Vitest                                                      |
+
+Keputusan lain: EQ **10-band** (mode 5-band = tampilan sederhana di atasnya). Tokenizer pencarian diputuskan di tahap 1.1 setelah benchmark.
+
+## Aturan kerja untuk agent
+
+- Satu tahap = satu tugas agent. Kerjakan berurutan kecuali ditandai "paralel".
+- **Hanya satu agent yang boleh menambah migrasi DB dalam satu waktu.** Migrasi tidak pernah diubah setelah di-merge, selalu tambah migrasi baru.
+- Kontrak IPC (`src/shared/ipc-contract.ts`) adalah sumber kebenaran antar main ↔ renderer. Ubah kontrak dulu, baru implementasi.
+- Tahap selesai = semua DoD terpenuhi + `npm test` dan `npm run typecheck` hijau.
+- Detail tiap tahap ada di `docs/specs/`.
+
+---
+
+## Milestone 0 — Fondasi
+
+| #      | Tahap                   | Hasil                                                                                                                                            | DoD                                                                                                            |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| 0.1 ✅ | Kerangka project        | Electron + Vite + React + TS, struktur folder, IPC bertipe, Vitest, lint                                                                         | Lihat `specs/M0-fondasi-0.1-0.2.md`                                                                            |
+| 0.2 ✅ | Database & migrasi      | Koneksi, runner migrasi, skema v1, normalisasi teks                                                                                              | Lihat `specs/M0-fondasi-0.1-0.2.md`                                                                            |
+| 0.3    | Generator pustaka dummy | Skrip pembuat 5–10 ribu file audio pendek bertag acak                                                                                            | Satu perintah menghasilkan pustaka uji                                                                         |
+| 0.4    | Pemindai pustaka        | Telusuri folder, baca tag di worker thread, upsert DB, ID stabil via fingerprint, watch via chokidar, event progres                              | File dipindah → `track_id` sama; file dihapus → `status='missing'`; pindai ulang tanpa perubahan → 0 penulisan |
+| 0.5    | Audio engine            | Custom protocol `musicc-media://` (dukung range request); graf `source → slot DSP (pass-through) → master gain → output`; play/pause/seek/volume | MP3/FLAC/M4A diputar, seek akurat, tanpa klik saat pause/ganti lagu                                            |
+| 0.6    | Queue Manager           | Antrean `track_id[]`, indeks aktif, urutan acak, repeat, referensi sumber; persisten                                                             | Unit test next/prev/acak/repeat; antrean pulih setelah restart                                                 |
+| 0.7    | UI dasar                | Daftar pustaka virtualized, bar Now Playing                                                                                                      | Scroll 10 ribu lagu mulus                                                                                      |
+
+Paralel: setelah 0.2 selesai, **0.3, 0.4, 0.5** boleh dikerjakan bersamaan (0.4 tidak menambah migrasi kecuali disepakati).
+**Gerbang:** playback & transisi antar-lagu stabil sebelum M1.
+
+## Milestone 1 — Pencarian instan
+
+| #   | Tahap         | Hasil                                                                                                                           | DoD                                             |
+| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| 1.1 | Indeks FTS5   | External content table atas `tracks` + trigger; pakai `normalize()` dari `shared/`; putuskan tokenizer `unicode61` vs `trigram` | Insert/update/delete lagu → indeks ikut berubah |
+| 1.2 | Layanan query | Hasil berkelompok Lagu/Artis/Album (+slot Playlist kosong); bobot kolom + bonus awalan judul; limit per grup                    | p95 < 50 ms pada 10 ribu lagu                   |
+| 1.3 | UI pencarian  | `Ctrl+K` & `/` (diabaikan di input), debounce ~80 ms, highlight, navigasi keyboard, putar/tambah ke antrean                     | Dapat dipakai penuh tanpa mouse                 |
+
+## Milestone 2 — Playlist kustom
+
+| #   | Tahap              | Hasil                                                                                                                                              | DoD                              |
+| --- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| 2.1 | Skema              | `playlists`; `playlist_tracks(id, playlist_id, track_id, position, added_at)` dengan `id` sendiri (lagu boleh duplikat); cascade                   | Migrasi lolos tes                |
+| 2.2 | Layanan CRUD       | Buat/ubah/hapus/duplikasi, tambah banyak, hapus lagu, reorder (tulis ulang posisi dalam 1 transaksi)                                               | Semua operasi atomik & teruji    |
+| 2.3 | Integrasi antrean  | Antrean = salinan yang tetap terhubung ke playlist sumber; perubahan masuk tanpa memutus lagu aktif; lagu aktif yang dihapus tetap selesai diputar | Skenario tersebut teruji         |
+| 2.4 | UI                 | Menu "Tambah ke Playlist", halaman detail + drag-and-drop, Putar Semua / Acak, penanda file hilang + tautkan ulang                                 | Urutan tersimpan setelah restart |
+| 2.5 | Pencarian playlist | Isi slot Playlist di 1.2                                                                                                                           | Playlist muncul di hasil         |
+
+## Milestone 3 — Equalizer
+
+| #   | Tahap                | Hasil                                                                                                                           | DoD                                              |
+| --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 3.1 | Rantai DSP           | Di slot DSP 0.5: preamp → `lowshelf` + 8× `peaking` + `highshelf` (31 Hz–16 kHz), ±12 dB, preamp otomatis, bypass via ramp gain | Tanpa clipping saat semua +12; toggle tanpa klik |
+| 3.2 | Preset & persistensi | Flat, Bass Boost, Vocal, Rock, Pop, Acoustic + kustom; disimpan di SQLite                                                       | Status EQ pulih setelah restart                  |
+| 3.3 | UI                   | Slider vertikal + label dB, On/Off, Reset Flat, dropdown preset                                                                 | Dapat dipakai dengan keyboard                    |
+
+## Milestone 4 — Rilis (opsional)
+
+`electron-builder`: installer Windows, ikon, auto-update bila perlu.

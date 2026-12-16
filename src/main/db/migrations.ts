@@ -1,0 +1,77 @@
+// Migrasi skema. ATURAN: migrasi yang sudah di-merge TIDAK PERNAH diubah — selalu tambah migrasi baru.
+// Versi harus berurutan mulai 1. Rasional desain: docs/specs/M0-fondasi-0.1-0.2.md
+
+export interface Migration {
+  version: number
+  name: string
+  up: string
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    name: 'init',
+    up: /* sql */ `
+      CREATE TABLE library_folders (
+        id              INTEGER PRIMARY KEY,
+        path            TEXT    NOT NULL UNIQUE,
+        added_at        INTEGER NOT NULL,
+        last_scanned_at INTEGER
+      );
+
+      CREATE TABLE artists (
+        id        INTEGER PRIMARY KEY,
+        name      TEXT NOT NULL,
+        name_norm TEXT NOT NULL UNIQUE
+      );
+      -- Sentinel: lagu/album tanpa artis menunjuk ke sini (bukan NULL).
+      INSERT INTO artists (id, name, name_norm) VALUES (1, 'Unknown Artist', '');
+
+      CREATE TABLE albums (
+        id              INTEGER PRIMARY KEY,
+        title           TEXT    NOT NULL,
+        title_norm      TEXT    NOT NULL,
+        album_artist_id INTEGER NOT NULL DEFAULT 1 REFERENCES artists(id),
+        year            INTEGER,
+        cover_path      TEXT,
+        UNIQUE (title_norm, album_artist_id)
+      );
+
+      CREATE TABLE tracks (
+        id            INTEGER PRIMARY KEY,
+        fingerprint   TEXT    NOT NULL,
+        folder_id     INTEGER NOT NULL REFERENCES library_folders(id) ON DELETE CASCADE,
+        path          TEXT    NOT NULL UNIQUE,
+        file_name     TEXT    NOT NULL,
+        file_size     INTEGER NOT NULL,
+        file_mtime    INTEGER NOT NULL,
+        title         TEXT    NOT NULL,
+        artist_id     INTEGER NOT NULL DEFAULT 1 REFERENCES artists(id),
+        album_id      INTEGER REFERENCES albums(id) ON DELETE SET NULL,
+        genre         TEXT,
+        track_no      INTEGER,
+        disc_no       INTEGER,
+        year          INTEGER,
+        duration_ms   INTEGER,
+        codec         TEXT,
+        sample_rate   INTEGER,
+        bitrate       INTEGER,
+        status        TEXT    NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'missing', 'error')),
+        missing_since INTEGER,
+        added_at      INTEGER NOT NULL,
+        updated_at    INTEGER NOT NULL
+      );
+
+      CREATE INDEX idx_tracks_fingerprint ON tracks(fingerprint);
+      CREATE INDEX idx_tracks_folder      ON tracks(folder_id);
+      CREATE INDEX idx_tracks_artist      ON tracks(artist_id);
+      CREATE INDEX idx_tracks_album       ON tracks(album_id, disc_no, track_no);
+      CREATE INDEX idx_tracks_status      ON tracks(status);
+
+      CREATE TABLE settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `
+  }
+]

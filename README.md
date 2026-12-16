@@ -13,6 +13,8 @@ npm test             # Vitest (Node biasa)
 npm run typecheck    # main/preload/shared/tests + renderer
 npm run lint
 npm run check        # typecheck + lint + test — wajib hijau sebelum commit
+npm run gen:library -- <folder> --count 5000   # buat pustaka MP3 dummy untuk uji
+npm run bench:scan   # benchmark pemindai 5.000 lagu (tidak ikut npm test)
 npm run build:win    # installer Windows
 ```
 
@@ -24,9 +26,11 @@ src/
     db/       koneksi, runner migrasi, daftar migrasi
     ipc/      handler IPC (selalu mengembalikan Result, tidak pernah throw)
     services/ logika bisnis, tanpa import electron (bisa dites langsung)
+    scanner/  pemindai pustaka + watcher (lihat docs/specs/M0-0.3-0.4-pemindai.md)
   preload/    mengekspos window.api (allowlist channel)
   renderer/   UI React
   shared/     kontrak IPC, tipe, normalize() — tanpa dependensi Node/Electron
+scripts/      generator pustaka dummy
 tests/
 ```
 

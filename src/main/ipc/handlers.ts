@@ -1,11 +1,15 @@
 import { app, BrowserWindow, dialog } from 'electron'
 import type { DB } from '../db/connection'
 import { AppError } from '../errors'
+import type { LibraryScanner } from '../scanner/manager'
 import { addFolder, listFolders, removeFolder } from '../services/library'
 import { getTracks, listTracks } from '../services/tracks'
+import { requireInt, requireRecord } from '../services/validate'
 import { broadcast, handle } from './register'
 
-export function registerIpcHandlers(db: DB): void {
+const logFailure = (err: unknown): void => console.error('[scanner]', err)
+
+export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('app:ping', () => ({ pong: true, version: app.getVersion() }))
 
   handle('library:listFolders', () => listFolders(db))
@@ -17,11 +21,15 @@ export function registerIpcHandlers(db: DB): void {
       ? await dialog.showOpenDialog(win, options)
       : await dialog.showOpenDialog(options)
     if (res.canceled || res.filePaths.length === 0) return null
-    return addFolder(db, res.filePaths[0])
+    const folder = addFolder(db, res.filePaths[0])
+    scanner.addFolder(folder).catch(logFailure) // berjalan di latar; progres lewat event
+    return folder
   })
 
-  handle('library:removeFolder', (req) => {
-    const { removedTrackIds } = removeFolder(db, req)
+  handle('library:removeFolder', async (req) => {
+    const folderId = requireInt(requireRecord(req, 'req').folderId, 'folderId', 1)
+    await scanner.removeFolder(folderId)
+    const { removedTrackIds } = removeFolder(db, { folderId })
     if (removedTrackIds.length > 0) {
       broadcast('library:changed', {
         added: [],
@@ -32,8 +40,17 @@ export function registerIpcHandlers(db: DB): void {
     }
   })
 
-  handle('library:rescan', () => {
-    throw new AppError('NOT_IMPLEMENTED', 'Pemindai pustaka belum ada (tahap 0.4)')
+  handle('library:rescan', (req) => {
+    const raw = requireRecord(req, 'req').folderId
+    if (raw !== undefined) {
+      const folderId = requireInt(raw, 'folderId', 1)
+      if (!listFolders(db).some((f) => f.id === folderId)) {
+        throw new AppError('NOT_FOUND', `Folder ${folderId} tidak ditemukan`)
+      }
+      scanner.scan(folderId).catch(logFailure)
+    } else {
+      scanner.scan().catch(logFailure)
+    }
   })
 
   handle('tracks:list', (req) => listTracks(db, req))

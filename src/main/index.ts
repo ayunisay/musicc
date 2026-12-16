@@ -3,9 +3,13 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { openDatabase, type DB } from './db/connection'
+import { broadcast } from './ipc/register'
 import { registerIpcHandlers } from './ipc/handlers'
+import { LibraryScanner } from './scanner/manager'
+import { chokidarWatch } from './scanner/watch'
 
 let db: DB | null = null
+let scanner: LibraryScanner | null = null
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -52,8 +56,11 @@ app.whenReady().then(() => {
     return
   }
 
-  registerIpcHandlers(db)
+  scanner = new LibraryScanner(db, { emit: broadcast, watch: chokidarWatch })
+  registerIpcHandlers(db, scanner)
   createWindow()
+  // Pindai ulang semua folder saat start (cepat bila tidak ada perubahan) + mulai memantau.
+  scanner.start().catch((err) => console.error('[scanner]', err))
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
@@ -64,7 +71,19 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('will-quit', () => {
-  db?.close()
-  db = null
+let quitting = false
+app.on('will-quit', (event) => {
+  if (quitting) return
+  // Tutup watcher dulu, baru DB, supaya tidak ada pemindaian yang menulis ke DB tertutup.
+  event.preventDefault()
+  quitting = true
+  const s = scanner
+  scanner = null
+  Promise.resolve(s?.dispose())
+    .catch((err) => console.error('[scanner] dispose', err))
+    .finally(() => {
+      db?.close()
+      db = null
+      app.quit()
+    })
 })

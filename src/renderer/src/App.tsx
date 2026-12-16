@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { EventContract } from '../../shared/ipc-contract'
 import type { LibraryFolder, TrackRow } from '../../shared/types'
-import { engine } from './audio/engine'
+import { player } from './audio/player'
 import { useEngine } from './audio/useEngine'
 import { NowPlaying } from './components/NowPlaying'
+import { QueuePanel } from './components/QueuePanel'
 import { formatTime } from './format'
 
 const LIST_LIMIT = 200
 
 type ScanProgress = EventContract['library:scanProgress']
 
-// Layar sementara untuk tahap 0.1–0.5: membuktikan IPC, DB, pemindai, dan pemutaran jalan end-to-end.
+// Layar sementara untuk tahap 0.1–0.6: membuktikan IPC, DB, pemindai, pemutaran, dan antrean jalan end-to-end.
 // UI sesungguhnya dibangun di tahap 0.7.
 
 function describeProgress(p: ScanProgress | undefined, f: LibraryFolder): string {
@@ -25,7 +26,6 @@ function App(): React.JSX.Element {
   const [folders, setFolders] = useState<LibraryFolder[]>([])
   const [trackTotal, setTrackTotal] = useState<number | null>(null)
   const [tracks, setTracks] = useState<TrackRow[]>([])
-  const [current, setCurrent] = useState<TrackRow | null>(null)
   const playback = useEngine()
   const [missingTotal, setMissingTotal] = useState(0)
   const [progress, setProgress] = useState<Record<number, ScanProgress>>({})
@@ -82,9 +82,11 @@ function App(): React.JSX.Element {
     reload()
   }
 
-  const onPlay = (t: TrackRow): void => {
-    setCurrent(t)
-    void engine.load(t.id)
+  // Klik lagu = putar daftar yang tampil mulai dari lagu itu (antrean diganti).
+  const onPlay = (index: number): void => {
+    const playable = tracks.filter((t) => t.status !== 'missing')
+    const start = playable.indexOf(tracks[index])
+    player.playTracks(playable, Math.max(0, start), { kind: 'library', label: 'Pustaka' })
   }
 
   const onRescan = async (): Promise<void> => {
@@ -155,14 +157,14 @@ function App(): React.JSX.Element {
           )}
         </p>
         <ol className="tracks">
-          {tracks.map((t) => (
+          {tracks.map((t, i) => (
             <li
               key={t.id}
               data-track-id={t.id}
               className={playback.trackId === t.id ? 'active' : undefined}
             >
               <button
-                onClick={() => onPlay(t)}
+                onClick={() => onPlay(i)}
                 disabled={t.status === 'missing'}
                 aria-label={`Putar ${t.title}`}
               >
@@ -171,13 +173,22 @@ function App(): React.JSX.Element {
               <span className="t-title">{t.title}</span>
               <span className="muted t-artist">{t.artistName}</span>
               <span className="muted t-dur">
-                {t.status === 'ok' ? formatTime((t.durationMs ?? 0) / 1000) : t.status}
+                {t.status === 'ok' ? formatTime((t.durationMs ?? 0) / 1000) : t.status}{' '}
+                <button
+                  onClick={() => player.enqueue([t], 'end')}
+                  disabled={t.status === 'missing'}
+                  aria-label={`Tambahkan ${t.title} ke antrean`}
+                  title="Tambahkan ke antrean"
+                >
+                  +
+                </button>
               </span>
             </li>
           ))}
         </ol>
       </section>
-      <NowPlaying track={current} />
+      <QueuePanel />
+      <NowPlaying />
     </main>
   )
 }

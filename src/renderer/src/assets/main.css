@@ -61,7 +61,7 @@ h2 {
 
 .tracks li {
   display: grid;
-  grid-template-columns: 32px 1fr 180px 64px;
+  grid-template-columns: 32px 1fr 180px 96px;
   align-items: center;
   gap: 8px;
   padding: 2px 0;
@@ -143,4 +143,22 @@ h2 {
 
 .np-volume input {
   width: 100px;
+}
+
+.np-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toggle {
+  opacity: 0.45;
+}
+
+.toggle.on {
+  opacity: 1;
+}
+
+.queue {
+  margin-top: 24px;
 }

@@ -50,6 +50,7 @@ export class AudioEngine {
 
   private snap: EngineSnapshot
   private readonly listeners = new Set<() => void>()
+  private readonly endedListeners = new Set<() => void>()
   private chain: Promise<unknown> = Promise.resolve()
   private seekTarget: number | null = null
 
@@ -76,7 +77,10 @@ export class AudioEngine {
     on('pause', () => {
       if (!this.el.ended && this.snap.state !== 'loading') this.set({ state: 'paused' })
     })
-    on('ended', () => this.set({ state: 'ended', currentTime: this.el.duration || 0 }))
+    on('ended', () => {
+      this.set({ state: 'ended', currentTime: this.el.duration || 0 })
+      this.endedListeners.forEach((l) => l())
+    })
     on('timeupdate', () => this.set({ currentTime: this.el.currentTime }))
     on('durationchange', () =>
       this.set({ duration: Number.isFinite(this.el.duration) ? this.el.duration : 0 })
@@ -88,6 +92,12 @@ export class AudioEngine {
   }
 
   // ---------- state untuk React (useSyncExternalStore) ----------
+
+  /** Dipanggil saat lagu selesai diputar sampai habis (untuk lanjut ke lagu berikutnya). */
+  onEnded(fn: () => void): () => void {
+    this.endedListeners.add(fn)
+    return () => this.endedListeners.delete(fn)
+  }
 
   subscribe = (fn: () => void): (() => void) => {
     this.listeners.add(fn)
@@ -174,16 +184,48 @@ export class AudioEngine {
 
   // ---------- perintah ----------
 
-  /** Muat lagu; langsung diputar bila `autoplay`. */
-  load(trackId: number, autoplay = true): Promise<void> {
+  /**
+   * Muat lagu; langsung diputar bila `autoplay`. `startAt` (detik) dipakai untuk melanjutkan
+   * posisi terakhir setelah app dibuka ulang.
+   */
+  load(trackId: number, opts: { autoplay?: boolean; startAt?: number } = {}): Promise<void> {
+    const { autoplay = true, startAt = 0 } = opts
     return this.enqueue(async () => {
       if (!this.el.paused) await this.rampFade(0, FADE_S)
       this.el.pause()
       this.set({ state: 'loading', trackId, currentTime: 0, duration: 0, error: null })
       this.el.src = trackUrl(trackId)
       this.el.load()
+      if (startAt > 0) {
+        await this.seekElement(startAt)
+        this.set({ currentTime: this.el.currentTime })
+      }
       if (autoplay) await this.startPlayback()
       else this.set({ state: 'paused' })
+    })
+  }
+
+  /** Putar ulang lagu aktif dari awal (repeat one / "sebelumnya" setelah 3 detik). */
+  restart(): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.snap.trackId === null) return
+      const playing = !this.el.paused
+      if (playing) await this.rampFade(0, SEEK_FADE_S)
+      await this.seekElement(0)
+      this.set({ currentTime: 0 })
+      if (playing) await this.rampFade(1, SEEK_FADE_S)
+      else await this.startPlayback()
+    })
+  }
+
+  /** Hentikan dan kosongkan (antrean habis / dikosongkan). */
+  stop(): Promise<void> {
+    return this.enqueue(async () => {
+      if (!this.el.paused) await this.rampFade(0, FADE_S)
+      this.el.pause()
+      this.el.removeAttribute('src')
+      this.el.load()
+      this.set({ state: 'idle', trackId: null, currentTime: 0, duration: 0, error: null })
     })
   }
 

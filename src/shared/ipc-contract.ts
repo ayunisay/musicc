@@ -1,7 +1,9 @@
 // Sumber kebenaran kontrak IPC. Ubah file ini dulu, baru implementasi.
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
 //   'search:*' (M1), 'playlist:*' (M2), 'eq:*' / 'settings:*' (M3)
+// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6)
 
+import type { QueueSnapshot } from './queue'
 import type { LibraryFolder, TrackListQuery, TrackRow } from './types'
 
 export type ErrorCode =
@@ -35,6 +37,10 @@ export interface InvokeContract {
   'tracks:list': { req: TrackListQuery; res: { items: TrackRow[]; total: number } }
   /** Hasil mengikuti urutan `ids`; id yang tidak ada dilewati. Maks 1000 id. */
   'tracks:getMany': { req: { ids: number[] }; res: TrackRow[] }
+
+  /** Antrean terakhir yang disimpan; null bila belum ada / rusak. */
+  'queue:load': { req: void; res: QueueSnapshot | null }
+  'queue:save': { req: QueueSnapshot; res: void }
 }
 
 /** Event main → renderer (webContents.send ↔ ipcRenderer.on). */
@@ -72,7 +78,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'library:removeFolder': true,
   'library:rescan': true,
   'tracks:list': true,
-  'tracks:getMany': true
+  'tracks:getMany': true,
+  'queue:load': true,
+  'queue:save': true
 }
 
 const EVENT_CHANNELS: Record<EventChannel, true> = {

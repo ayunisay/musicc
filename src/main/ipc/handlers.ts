@@ -3,6 +3,7 @@ import type { DB } from '../db/connection'
 import { AppError } from '../errors'
 import type { LibraryScanner } from '../scanner/manager'
 import { addFolder, listFolders, removeFolder } from '../services/library'
+import { loadQueue, saveQueue } from '../services/queue'
 import { getTracks, listTracks } from '../services/tracks'
 import { requireInt, requireRecord } from '../services/validate'
 import { broadcast, handle } from './register'
@@ -55,4 +56,7 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
 
   handle('tracks:list', (req) => listTracks(db, req))
   handle('tracks:getMany', (req) => getTracks(db, req))
+
+  handle('queue:load', () => loadQueue(db))
+  handle('queue:save', (req) => saveQueue(db, req))
 }

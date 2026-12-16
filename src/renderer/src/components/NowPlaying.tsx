@@ -1,12 +1,16 @@
 import { useState } from 'react'
-import type { TrackRow } from '../../../shared/types'
 import { engine } from '../audio/engine'
+import { player } from '../audio/player'
+import { usePlayer } from '../audio/usePlayer'
 import { useEngine } from '../audio/useEngine'
 import { formatTime } from '../format'
 
-/** Bar pemutar sementara (tahap 0.5). Versi final di tahap 0.7. */
-export function NowPlaying({ track }: { track: TrackRow | null }): React.JSX.Element {
+const REPEAT_LABEL = { off: 'Ulang: mati', all: 'Ulang: semua', one: 'Ulang: satu lagu' } as const
+
+/** Bar pemutar sementara (tahap 0.5–0.6). Versi final di tahap 0.7. */
+export function NowPlaying(): React.JSX.Element {
   const s = useEngine()
+  const { queue, current: track } = usePlayer()
   // Nilai slider saat digeser; null = ikuti posisi engine.
   const [scrub, setScrub] = useState<number | null>(null)
   const position = scrub ?? s.currentTime
@@ -14,14 +18,48 @@ export function NowPlaying({ track }: { track: TrackRow | null }): React.JSX.Ele
 
   return (
     <footer className="now-playing" data-state={s.state}>
-      <button
-        className="play"
-        onClick={() => void engine.toggle()}
-        disabled={s.trackId === null}
-        aria-label={isPlaying ? 'Jeda' : 'Putar'}
-      >
-        {isPlaying ? '❚❚' : '▶'}
-      </button>
+      <div className="np-controls">
+        <button
+          className={queue.shuffle ? 'toggle on' : 'toggle'}
+          onClick={() => player.toggleShuffle()}
+          aria-pressed={queue.shuffle}
+          aria-label="Acak"
+          title="Acak"
+        >
+          🔀
+        </button>
+        <button
+          onClick={() => player.prev()}
+          disabled={queue.items.length === 0}
+          aria-label="Sebelumnya"
+        >
+          ⏮
+        </button>
+        <button
+          className="play"
+          onClick={() => void engine.toggle()}
+          disabled={s.trackId === null}
+          aria-label={isPlaying ? 'Jeda' : 'Putar'}
+        >
+          {isPlaying ? '❚❚' : '▶'}
+        </button>
+        <button
+          onClick={() => player.next()}
+          disabled={queue.items.length === 0}
+          aria-label="Berikutnya"
+        >
+          ⏭
+        </button>
+        <button
+          className={queue.repeat !== 'off' ? 'toggle on' : 'toggle'}
+          onClick={() => player.cycleRepeat()}
+          aria-label={REPEAT_LABEL[queue.repeat]}
+          title={REPEAT_LABEL[queue.repeat]}
+          data-repeat={queue.repeat}
+        >
+          {queue.repeat === 'one' ? '🔂' : '🔁'}
+        </button>
+      </div>
 
       <div className="np-main">
         <div className="np-title">

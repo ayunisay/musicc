@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { EventContract } from '../../shared/ipc-contract'
-import type { LibraryFolder } from '../../shared/types'
+import type { LibraryFolder, TrackRow } from '../../shared/types'
+import { engine } from './audio/engine'
+import { useEngine } from './audio/useEngine'
+import { NowPlaying } from './components/NowPlaying'
+import { formatTime } from './format'
+
+const LIST_LIMIT = 200
 
 type ScanProgress = EventContract['library:scanProgress']
 
-// Layar sementara untuk tahap 0.1–0.4: membuktikan IPC, DB, dan pemindai jalan end-to-end.
+// Layar sementara untuk tahap 0.1–0.5: membuktikan IPC, DB, pemindai, dan pemutaran jalan end-to-end.
 // UI sesungguhnya dibangun di tahap 0.7.
 
 function describeProgress(p: ScanProgress | undefined, f: LibraryFolder): string {
@@ -18,6 +24,9 @@ function App(): React.JSX.Element {
   const [version, setVersion] = useState<string | null>(null)
   const [folders, setFolders] = useState<LibraryFolder[]>([])
   const [trackTotal, setTrackTotal] = useState<number | null>(null)
+  const [tracks, setTracks] = useState<TrackRow[]>([])
+  const [current, setCurrent] = useState<TrackRow | null>(null)
+  const playback = useEngine()
   const [missingTotal, setMissingTotal] = useState(0)
   const [progress, setProgress] = useState<Record<number, ScanProgress>>({})
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +54,7 @@ function App(): React.JSX.Element {
     let active = true
     Promise.all([
       window.api.invoke('library:listFolders'),
-      window.api.invoke('tracks:list', { offset: 0, limit: 1, sort: 'title', dir: 'asc' }),
+      window.api.invoke('tracks:list', { offset: 0, limit: LIST_LIMIT, sort: 'title', dir: 'asc' }),
       window.api.invoke('tracks:list', {
         offset: 0,
         limit: 1,
@@ -59,6 +68,7 @@ function App(): React.JSX.Element {
       if (!t.ok) return setError(t.error.message)
       setFolders(f.data)
       setTrackTotal(t.data.total)
+      setTracks(t.data.items)
       if (m.ok) setMissingTotal(m.data.total)
     })
     return () => {
@@ -70,6 +80,11 @@ function App(): React.JSX.Element {
     const r = await window.api.invoke('library:addFolder')
     if (!r.ok) return setError(r.error.message)
     reload()
+  }
+
+  const onPlay = (t: TrackRow): void => {
+    setCurrent(t)
+    void engine.load(t.id)
   }
 
   const onRescan = async (): Promise<void> => {
@@ -135,8 +150,34 @@ function App(): React.JSX.Element {
         <p>
           {trackTotal === null ? '…' : `${trackTotal} lagu`}
           {missingTotal > 0 && <span className="muted"> · {missingTotal} file hilang</span>}
+          {trackTotal !== null && trackTotal > LIST_LIMIT && (
+            <span className="muted"> · menampilkan {LIST_LIMIT} pertama</span>
+          )}
         </p>
+        <ol className="tracks">
+          {tracks.map((t) => (
+            <li
+              key={t.id}
+              data-track-id={t.id}
+              className={playback.trackId === t.id ? 'active' : undefined}
+            >
+              <button
+                onClick={() => onPlay(t)}
+                disabled={t.status === 'missing'}
+                aria-label={`Putar ${t.title}`}
+              >
+                ▶
+              </button>
+              <span className="t-title">{t.title}</span>
+              <span className="muted t-artist">{t.artistName}</span>
+              <span className="muted t-dur">
+                {t.status === 'ok' ? formatTime((t.durationMs ?? 0) / 1000) : t.status}
+              </span>
+            </li>
+          ))}
+        </ol>
       </section>
+      <NowPlaying track={current} />
     </main>
   )
 }

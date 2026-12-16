@@ -5,8 +5,12 @@ import icon from '../../resources/icon.png?asset'
 import { openDatabase, type DB } from './db/connection'
 import { broadcast } from './ipc/register'
 import { registerIpcHandlers } from './ipc/handlers'
+import { handleMediaProtocol, registerMediaScheme } from './media/protocol'
 import { LibraryScanner } from './scanner/manager'
 import { chokidarWatch } from './scanner/watch'
+
+// Harus sebelum app ready.
+registerMediaScheme()
 
 let db: DB | null = null
 let scanner: LibraryScanner | null = null
@@ -25,7 +29,10 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // Supaya AudioContext bisa dinyalakan saat app dibuka (perangkat audio Windows butuh ±1,5 dtk
+      // untuk siap); tanpa ini suara pertama baru keluar lama setelah tombol putar ditekan.
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
 
@@ -56,6 +63,7 @@ app.whenReady().then(() => {
     return
   }
 
+  handleMediaProtocol(db)
   scanner = new LibraryScanner(db, { emit: broadcast, watch: chokidarWatch })
   registerIpcHandlers(db, scanner)
   createWindow()

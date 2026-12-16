@@ -11,7 +11,7 @@ body {
 .app {
   max-width: 760px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 24px 24px 120px;
 }
 
 header,
@@ -52,4 +52,95 @@ h2 {
   padding: 6px 0;
   border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   word-break: break-all;
+}
+
+.tracks {
+  list-style: none;
+  padding: 0;
+}
+
+.tracks li {
+  display: grid;
+  grid-template-columns: 32px 1fr 180px 64px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.tracks li.active .t-title {
+  font-weight: 600;
+}
+
+.tracks .t-artist,
+.tracks .t-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracks .t-dur {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.now-playing {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 24px;
+  background: Canvas;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.now-playing .play {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 16px;
+}
+
+.np-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.np-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.np-error {
+  color: #c0392b;
+}
+
+.np-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.np-seek input {
+  flex: 1;
+}
+
+.np-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85em;
+  min-width: 3.5em;
+  text-align: center;
+}
+
+.np-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.np-volume input {
+  width: 100px;
 }

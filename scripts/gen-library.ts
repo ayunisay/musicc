@@ -92,6 +92,117 @@ export function buildMp3(tags: DummyTags, seconds = 1, variant = 0): Buffer {
   return Buffer.concat([buildId3(tags), buildAudio(seconds, variant)])
 }
 
+// ---------- FLAC ----------
+//
+// FLAC minimal yang valid: mono, 16-bit, 44.1 kHz, blok tetap 4096 sampel, setiap subframe bertipe
+// CONSTANT (satu nilai sampel untuk seluruh blok). `level` = nilai sampel; 0 = hening.
+// Nilai bukan nol (DC) berguna untuk menguji bahwa audio benar-benar mengalir ke Web Audio.
+
+const FLAC_BLOCK = 4096
+const FLAC_RATE = 44_100
+
+function crc8(buf: Buffer): number {
+  let crc = 0
+  for (const b of buf) {
+    crc ^= b
+    for (let i = 0; i < 8; i++) crc = crc & 0x80 ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff
+  }
+  return crc
+}
+
+function crc16(buf: Buffer): number {
+  let crc = 0
+  for (const b of buf) {
+    crc ^= b << 8
+    for (let i = 0; i < 8; i++)
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x8005) & 0xffff : (crc << 1) & 0xffff
+  }
+  return crc
+}
+
+/** Nomor frame dikodekan seperti UTF-8 (spesifikasi FLAC). */
+function flacUtf8(n: number): Buffer {
+  if (n < 0x80) return Buffer.from([n])
+  const bytes: number[] = []
+  let v = n
+  let limit = 0x3f // muatan bit yang muat di byte pertama, menyusut seiring bertambahnya byte lanjutan
+  while (v > limit) {
+    bytes.unshift(0x80 | (v & 0x3f))
+    v >>>= 6
+    limit >>= 1
+  }
+  const lead = (0xff << (7 - bytes.length)) & 0xff
+  return Buffer.from([lead | v, ...bytes])
+}
+
+function flacFrame(index: number, level: number): Buffer {
+  const header = Buffer.concat([
+    Buffer.from([0xff, 0xf8, 0xc9, 0x08]), // sync, blok 4096, 44.1 kHz, mono, 16-bit
+    flacUtf8(index)
+  ])
+  const sub = Buffer.alloc(3)
+  sub[0] = 0x00 // subframe CONSTANT
+  sub.writeInt16BE(level, 1)
+  const body = Buffer.concat([header, Buffer.from([crc8(header)]), sub])
+  const footer = Buffer.alloc(2)
+  footer.writeUInt16BE(crc16(body))
+  return Buffer.concat([body, footer])
+}
+
+function vorbisComment(tags: DummyTags): Buffer | null {
+  const entries = [
+    tags.title && `TITLE=${tags.title}`,
+    tags.artist && `ARTIST=${tags.artist}`,
+    tags.albumArtist && `ALBUMARTIST=${tags.albumArtist}`,
+    tags.album && `ALBUM=${tags.album}`,
+    tags.genre && `GENRE=${tags.genre}`,
+    tags.track && `TRACKNUMBER=${tags.track}`,
+    tags.year && `DATE=${tags.year}`
+  ].filter((e): e is string => !!e)
+  if (entries.length === 0) return null
+  const parts: Buffer[] = []
+  const str = (s: string): void => {
+    const b = Buffer.from(s, 'utf8')
+    const len = Buffer.alloc(4)
+    len.writeUInt32LE(b.length)
+    parts.push(len, b)
+  }
+  str('musicc-gen')
+  const count = Buffer.alloc(4)
+  count.writeUInt32LE(entries.length)
+  parts.push(count)
+  entries.forEach(str)
+  return Buffer.concat(parts)
+}
+
+function metadataBlock(type: number, last: boolean, data: Buffer): Buffer {
+  const h = Buffer.from([(last ? 0x80 : 0) | type, 0, 0, 0])
+  h.writeUIntBE(data.length, 1, 3)
+  return Buffer.concat([h, data])
+}
+
+export function buildFlac(tags: DummyTags, seconds = 1, level = 0): Buffer {
+  const frames = Math.max(1, Math.ceil((seconds * FLAC_RATE) / FLAC_BLOCK))
+  const total = BigInt(frames * FLAC_BLOCK)
+
+  const info = Buffer.alloc(34)
+  info.writeUInt16BE(FLAC_BLOCK, 0) // blok min
+  info.writeUInt16BE(FLAC_BLOCK, 2) // blok maks
+  // byte 4..9: ukuran frame min/maks = 0 (tidak diketahui)
+  // 20 bit sample rate | 3 bit (channel-1) | 5 bit (bps-1) | 36 bit total sampel
+  const packed = (BigInt(FLAC_RATE) << 44n) | (0n << 41n) | (15n << 36n) | total
+  info.writeBigUInt64BE(packed, 10)
+  // byte 18..33: MD5 = 0 (tidak diketahui)
+
+  const comment = vorbisComment(tags)
+  const blocks = comment
+    ? [metadataBlock(0, false, info), metadataBlock(4, true, comment)]
+    : [metadataBlock(0, true, info)]
+
+  const audio = Array.from({ length: frames }, (_, i) => flacFrame(i, level))
+  return Buffer.concat([Buffer.from('fLaC', 'latin1'), ...blocks, ...audio])
+}
+
 // ---------- data acak deterministik ----------
 
 function mulberry32(seed: number): () => number {

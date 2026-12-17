@@ -1,3 +1,4 @@
+import { AudioLines, Play } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import type { TrackRow } from '../../../shared/types'
 import { player } from '../audio/player'
@@ -46,9 +47,11 @@ export function TrackRowItem({
           aria-label={`Putar ${t.title}`}
           tabIndex={-1}
         >
-          ▶
+          <Play size={14} aria-hidden />
         </button>
-        <span className="num">{active ? '♪' : (number ?? '')}</span>
+        <span className="num">
+          {active ? <AudioLines size={14} aria-label="Sedang diputar" /> : (number ?? '')}
+        </span>
       </span>
       <span className="c-title" title={t.title}>
         {t.title}

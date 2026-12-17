@@ -2,7 +2,7 @@
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
 //   'search:*' (M1), 'playlist:*' (M2), 'eq:*' (M3)
 // Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'albums:*', 'artists:*' (0.7),
-//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3)
+//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*'
 
 import type { QueueSnapshot } from './queue'
 import type {
@@ -10,6 +10,7 @@ import type {
   AlbumSort,
   ArtistRow,
   LibraryFolder,
+  Lyrics,
   TrackListQuery,
   ThemePref,
   TrackRow,
@@ -66,6 +67,9 @@ export interface InvokeContract {
   'queue:load': { req: void; res: QueueSnapshot | null }
   'queue:save': { req: QueueSnapshot; res: void }
 
+  /** File .lrc/.txt di samping lagu, lalu lirik tertanam; null bila tidak ada. */
+  'lyrics:get': { req: { trackId: number }; res: Lyrics | null }
+
   /** Bawaan 'system' (ikut Windows). */
   'settings:getTheme': { req: void; res: ThemePref }
   /** Disimpan dan langsung diterapkan ke semua jendela. */
@@ -117,6 +121,7 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'artists:get': true,
   'queue:load': true,
   'queue:save': true,
+  'lyrics:get': true,
   'settings:getTheme': true,
   'settings:setTheme': true
 }

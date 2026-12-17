@@ -1,3 +1,4 @@
+import { Play, Shuffle } from 'lucide-react'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { plural } from '../format'
@@ -35,14 +36,14 @@ export function ArtistView({ id }: { id: number }): React.JSX.Element {
               disabled={tracks.length === 0}
               data-action="play-all"
             >
-              ▶ Putar semua
+              <Play size={16} aria-hidden /> Putar semua
             </button>
             <button
               onClick={() => shuffleList(tracks, source)}
               disabled={tracks.length === 0}
               data-action="shuffle"
             >
-              🔀 Acak
+              <Shuffle size={16} aria-hidden /> Acak
             </button>
           </div>
         </div>

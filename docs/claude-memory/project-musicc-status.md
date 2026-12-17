@@ -8,7 +8,7 @@ metadata:
   modified: 2026-12-17T06:34:51.545Z
 ---
 
-As of 2026-12-16: stages 0.1–0.6 are done and verified, including Electron smoke tests. Stage 0.7 (basic UI) code is committed and pushed as `64fbd7e`. The user made that commit themselves, with an English message. `npm run check` passes with 138 tests, and with 142 after the theme option was added (not committed yet as of 2026-12-17). Commit `0861513` (2026-12-16) added `docs/claude-memory/` and `CLAUDE.md` so work can continue on another computer.
+As of 2026-12-16: stages 0.1–0.6 are done and verified, including Electron smoke tests. Stage 0.7 (basic UI) code is committed and pushed as `64fbd7e`. The user made that commit themselves, with an English message. `npm run check` passes with 138 tests, and with 142 after the theme option was added (the user committed and pushed it as `9c80cd4` on 2026-12-17). Commit `0861513` (2026-12-16) added `docs/claude-memory/` and `CLAUDE.md` so work can continue on another computer.
 
 Done for 0.7:
 - 2026-12-17: the user checked media keys and the Windows media overlay by hand against a 9-point checklist and answered "udah lanjut" without reporting any failure. So it passed, though they didn't list results point by point.

@@ -66,3 +66,16 @@ export interface ArtistRow {
 
 /** Pilihan tema: ikut Windows (bawaan) atau dipaksa terang/gelap. */
 export type ThemePref = 'system' | 'light' | 'dark'
+
+/** Satu baris lirik; timeMs null = lirik tanpa cap waktu. */
+export interface LyricLine {
+  timeMs: number | null
+  text: string
+}
+
+export interface Lyrics {
+  /** lrc/txt = file di samping lagu; embedded = tertanam di tag. */
+  source: 'lrc' | 'txt' | 'embedded'
+  synced: boolean
+  lines: LyricLine[]
+}

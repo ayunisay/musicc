@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { upcoming } from '../../../shared/queue'
 import { player } from '../audio/player'
@@ -34,7 +35,7 @@ export function QueueDrawer(): React.JSX.Element {
       <div className="row">
         <h2>Antrean</h2>
         <button className="icon" onClick={() => queueOpen.set(false)} aria-label="Tutup antrean">
-          ✕
+          <X size={18} aria-hidden />
         </button>
       </div>
 
@@ -91,7 +92,7 @@ export function QueueDrawer(): React.JSX.Element {
                   onClick={() => player.remove(item.uid)}
                   aria-label="Hapus dari antrean"
                 >
-                  ✕
+                  <X size={18} aria-hidden />
                 </button>
               </li>
             )

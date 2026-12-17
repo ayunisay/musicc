@@ -1,6 +1,8 @@
+import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { engine } from './audio/engine'
 import { NowPlaying } from './components/NowPlaying'
+import { LyricsDrawer } from './components/LyricsDrawer'
 import { QueueDrawer } from './components/QueueDrawer'
 import { Sidebar } from './components/Sidebar'
 import { back, useView, type View } from './nav'
@@ -67,12 +69,13 @@ function App(): React.JSX.Element {
       <main className="content">
         {canGoBack && (
           <button className="back icon" onClick={back} aria-label="Kembali" title="Kembali (Alt+←)">
-            ←
+            <ArrowLeft size={18} aria-hidden />
           </button>
         )}
         {renderView(view)}
       </main>
       <QueueDrawer />
+      <LyricsDrawer />
       <NowPlaying />
     </div>
   )

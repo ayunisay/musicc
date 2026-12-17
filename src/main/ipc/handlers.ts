@@ -5,6 +5,8 @@ import type { LibraryScanner } from '../scanner/manager'
 import { addFolder, listFolders, removeFolder } from '../services/library'
 import { loadQueue, saveQueue } from '../services/queue'
 import { getTheme, setTheme } from '../services/theme'
+import { getLyrics } from '../services/lyrics'
+import { readEmbeddedLyrics } from '../scanner/meta'
 import { getAlbum, getArtist, listAlbums, listArtists } from '../services/albums'
 import { getTracks, listTrackIds, listTracks } from '../services/tracks'
 import { requireInt, requireRecord } from '../services/validate'
@@ -67,6 +69,8 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
 
   handle('queue:load', () => loadQueue(db))
   handle('queue:save', (req) => saveQueue(db, req))
+
+  handle('lyrics:get', (req) => getLyrics(db, req, readEmbeddedLyrics))
 
   handle('settings:getTheme', () => getTheme(db))
   handle('settings:setTheme', (req) => {

@@ -1,3 +1,4 @@
+import { Music } from 'lucide-react'
 import { useState } from 'react'
 import { coverUrl } from '../../../shared/media'
 
@@ -17,7 +18,7 @@ export function Cover({ albumId, coverKey, size, round, label = '' }: Props): Re
   if (albumId === null || !coverKey || failedKey === coverKey) {
     return (
       <div className={`${cls} placeholder`} style={style} role="img" aria-label={label}>
-        <span style={{ fontSize: Math.max(12, size * 0.35) }}>♪</span>
+        <Music size={Math.max(12, Math.round(size * 0.4))} aria-hidden />
       </div>
     )
   }

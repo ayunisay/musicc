@@ -626,9 +626,10 @@ input[type='range'] {
   word-break: break-all;
 }
 
-/* ---------- antrean ---------- */
+/* ---------- antrean & lirik ---------- */
 
-.queue-drawer {
+.queue-drawer,
+.side-drawer {
   position: fixed;
   top: 0;
   right: 0;
@@ -644,12 +645,50 @@ input[type='range'] {
   transition: transform 0.18s ease;
 }
 
-.queue-drawer.open {
+.queue-drawer.open,
+.side-drawer.open {
   transform: none;
 }
 
-.queue-drawer h2 {
+.queue-drawer h2,
+.side-drawer h2 {
   margin: 0;
+}
+
+.lyrics-list {
+  list-style: none;
+  margin: 12px 0 40vh;
+  padding: 0;
+}
+
+.lyrics-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  line-height: 1.4;
+}
+
+.lyrics-list[data-synced='true'] li {
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+
+.lyrics-list[data-synced='true'] li:hover {
+  background: var(--bg-active);
+}
+
+.lyrics-list[data-synced='true'] li.on {
+  opacity: 1;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ly-orig {
+  font-size: 0.85em;
+  font-weight: 400;
 }
 
 .queue-list {
@@ -812,4 +851,32 @@ input[type='range'] {
 
 .np-volume input {
   width: 110px;
+}
+
+/* ---------- ikon (lucide) ---------- */
+
+button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+svg.lucide {
+  flex-shrink: 0;
+}
+
+.nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sort svg {
+  vertical-align: -2px;
+}
+
+.num svg {
+  color: var(--accent);
+  vertical-align: middle;
 }

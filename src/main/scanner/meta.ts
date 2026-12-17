@@ -46,3 +46,23 @@ export async function readPicture(path: string): Promise<Uint8Array | null> {
   const { common } = await parseFile(path, { duration: false, skipPostHeaders: true })
   return selectCover(common.picture)?.data ?? null
 }
+
+/** Lirik yang tertanam di tag sebagai teks LRC/biasa; null bila tidak ada. */
+export async function readEmbeddedLyrics(path: string): Promise<string | null> {
+  const { parseFile } = await loadMusicMetadata()
+  const { common } = await parseFile(path, { duration: false, skipCovers: true })
+  const tags = common.lyrics ?? []
+  const synced = tags.find(
+    (t) => t.syncText.length > 0 && t.syncText.some((s) => s.timestamp !== undefined)
+  )
+  if (synced) {
+    const stamp = (ms: number): string => {
+      const m = Math.floor(ms / 60000)
+      const s = ((ms % 60000) / 1000).toFixed(2).padStart(5, '0')
+      return `[${String(m).padStart(2, '0')}:${s}]`
+    }
+    return synced.syncText.map((s) => `${stamp(s.timestamp ?? 0)}${s.text}`).join('\n')
+  }
+  const text = tags.find((t) => t.text?.trim())?.text
+  return text ?? null
+}

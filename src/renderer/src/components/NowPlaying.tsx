@@ -1,3 +1,17 @@
+import {
+  ListMusic,
+  MicVocal,
+  Pause,
+  Play,
+  Repeat,
+  Repeat1,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  Volume1,
+  Volume2,
+  VolumeX
+} from 'lucide-react'
 import { useState } from 'react'
 import { engine } from '../audio/engine'
 import { player } from '../audio/player'
@@ -6,7 +20,7 @@ import { useEngine } from '../audio/useEngine'
 import { formatTime } from '../format'
 import { navigate } from '../nav'
 import { useStore } from '../store'
-import { queueOpen } from '../ui'
+import { lyricsOpen, queueOpen } from '../ui'
 import { Cover } from './Cover'
 
 const REPEAT_LABEL = { off: 'Ulang: mati', all: 'Ulang: semua', one: 'Ulang: satu lagu' } as const
@@ -16,6 +30,7 @@ export function NowPlaying(): React.JSX.Element {
   const s = useEngine()
   const { queue, current: track } = usePlayer()
   const open = useStore(queueOpen)
+  const lyrics = useStore(lyricsOpen)
   // Nilai slider saat digeser; null = ikuti posisi engine.
   const [scrub, setScrub] = useState<number | null>(null)
   const position = scrub ?? s.currentTime
@@ -71,7 +86,7 @@ export function NowPlaying(): React.JSX.Element {
             aria-label="Acak"
             title="Acak"
           >
-            🔀
+            <Shuffle size={18} aria-hidden />
           </button>
           <button
             className="icon"
@@ -79,7 +94,7 @@ export function NowPlaying(): React.JSX.Element {
             disabled={queue.items.length === 0}
             aria-label="Sebelumnya"
           >
-            ⏮
+            <SkipBack size={18} aria-hidden />
           </button>
           <button
             className="play"
@@ -87,7 +102,7 @@ export function NowPlaying(): React.JSX.Element {
             disabled={s.trackId === null}
             aria-label={isPlaying ? 'Jeda' : 'Putar'}
           >
-            {isPlaying ? '❚❚' : '▶'}
+            {isPlaying ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden />}
           </button>
           <button
             className="icon"
@@ -95,7 +110,7 @@ export function NowPlaying(): React.JSX.Element {
             disabled={queue.items.length === 0}
             aria-label="Berikutnya"
           >
-            ⏭
+            <SkipForward size={18} aria-hidden />
           </button>
           <button
             className={queue.repeat !== 'off' ? 'icon toggle on' : 'icon toggle'}
@@ -104,7 +119,11 @@ export function NowPlaying(): React.JSX.Element {
             title={REPEAT_LABEL[queue.repeat]}
             data-repeat={queue.repeat}
           >
-            {queue.repeat === 'one' ? '🔂' : '🔁'}
+            {queue.repeat === 'one' ? (
+              <Repeat1 size={18} aria-hidden />
+            ) : (
+              <Repeat size={18} aria-hidden />
+            )}
           </button>
         </div>
         <div className="np-seek">
@@ -127,7 +146,13 @@ export function NowPlaying(): React.JSX.Element {
 
       <div className="np-right">
         <label className="np-volume">
-          <span aria-hidden>🔊</span>
+          {s.volume === 0 ? (
+            <VolumeX size={18} aria-hidden />
+          ) : s.volume < 0.5 ? (
+            <Volume1 size={18} aria-hidden />
+          ) : (
+            <Volume2 size={18} aria-hidden />
+          )}
           <input
             type="range"
             min={0}
@@ -139,6 +164,16 @@ export function NowPlaying(): React.JSX.Element {
           />
         </label>
         <button
+          className={lyrics ? 'icon toggle on' : 'icon toggle'}
+          onClick={() => lyricsOpen.set((o) => !o)}
+          aria-pressed={lyrics}
+          aria-label="Lirik"
+          title="Lirik"
+          data-action="lyrics"
+        >
+          <MicVocal size={18} aria-hidden />
+        </button>
+        <button
           className={open ? 'icon toggle on' : 'icon toggle'}
           onClick={() => queueOpen.set((o) => !o)}
           aria-pressed={open}
@@ -146,7 +181,7 @@ export function NowPlaying(): React.JSX.Element {
           title="Antrean"
           data-action="queue"
         >
-          ☰
+          <ListMusic size={18} aria-hidden />
         </button>
       </div>
     </footer>

@@ -1,4 +1,5 @@
 import { basename, extname } from 'path'
+import { tidyTrack, type FileNameGuess } from './filename'
 import type { DB } from '../db/connection'
 import { EntityResolver, pruneOrphans, UNKNOWN_ARTIST_ID } from './entities'
 import type { FileEntry, ReadMetaResult, ScanDeps, ScanResult, TrackMeta } from './types'
@@ -170,6 +171,29 @@ export async function scanFolder(
   }
 }
 
+/**
+ * Judul + artis akhir tiap file yang dibaca (lihat tidyTrack). Dua putaran: artis yang ditebak di
+ * putaran pertama ikut dikenali di putaran kedua, mis. "Artis Judul LIVE CLIP" tanpa pemisah.
+ */
+function tidyWrites(db: DB, writes: Write[]): Map<ReadFile, FileNameGuess> {
+  const reads = writes.flatMap((w) => (w.kind === 'insert' || w.kind === 'update' ? [w.r] : []))
+  const known = db
+    .prepare('SELECT name FROM artists WHERE id != ?')
+    .pluck()
+    .all(UNKNOWN_ARTIST_ID) as string[]
+  const run = (): Map<ReadFile, FileNameGuess> =>
+    new Map(
+      reads.map((r) => {
+        const m: Partial<TrackMeta> = r.meta.ok ? r.meta.meta : {}
+        const tag = { title: m.title ?? null, artist: m.artist ?? null }
+        return [r, tidyTrack(tag, titleFromFile(r.file.path), known)]
+      })
+    )
+  if (reads.length === 0) return new Map()
+  for (const g of run().values()) if (g.artist) known.push(g.artist)
+  return run()
+}
+
 async function applyWrites(
   db: DB,
   folderId: number,
@@ -177,6 +201,7 @@ async function applyWrites(
   now: number
 ): Promise<Pick<ScanResult, 'added' | 'updated' | 'missing'>> {
   const entities = new EntityResolver(db)
+  const tidied = tidyWrites(db, writes)
   const added: number[] = []
   const updated: number[] = []
   const missing: number[] = []
@@ -205,7 +230,9 @@ async function applyWrites(
 
   const rowParams = (r: ReadFile): Record<string, unknown> => {
     const meta: Partial<TrackMeta> = r.meta.ok ? r.meta.meta : {}
-    const artistId = entities.artistId(meta.artist ?? null)
+    // Tanpa tag judul → tebak judul (dan artis, bila tag artis juga kosong) dari nama file.
+    const tidy = tidied.get(r)!
+    const artistId = entities.artistId(tidy.artist)
     const albumArtistId = meta.albumArtist ? entities.artistId(meta.albumArtist) : artistId
     return {
       fingerprint: r.fingerprint,
@@ -214,7 +241,7 @@ async function applyWrites(
       fileName: basename(r.file.path),
       fileSize: r.file.size,
       fileMtime: r.file.mtimeMs,
-      title: meta.title ?? titleFromFile(r.file.path),
+      title: tidy.title,
       artistId: r.meta.ok ? artistId : UNKNOWN_ARTIST_ID,
       albumId: entities.albumId(meta.album ?? null, albumArtistId, meta.year ?? null),
       genre: meta.genre ?? null,

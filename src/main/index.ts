@@ -12,6 +12,7 @@ import { fsCoverStore, readFolderImage, resetNoCover, updateCovers } from './cov
 import { makeThumb } from './covers/native'
 import { readPicture } from './scanner/meta'
 import { getTheme } from './services/theme'
+import { tidyExistingTitles } from './services/tidyTitles'
 
 // Harus sebelum app ready.
 registerMediaScheme()
@@ -70,6 +71,13 @@ app.whenReady().then(() => {
   const database = db
   // Sebelum jendela dibuat, supaya tidak berkedip tema yang salah saat dibuka.
   nativeTheme.themeSource = getTheme(database)
+  // Rapikan judul lagu lama (hasil scan sebelum aturan judul ada / berubah); sekali per versi.
+  try {
+    const tidied = tidyExistingTitles(database)
+    if (tidied.length > 0) console.log(`[titles] ${tidied.length} judul dirapikan`)
+  } catch (err) {
+    console.error('[titles]', err)
+  }
   const coversDir = join(app.getPath('userData'), 'covers')
   const coverDeps = { readPicture, readFolderImage, makeThumb, store: fsCoverStore(coversDir) }
   handleMediaProtocol(database, coversDir)

@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { TrackRow, TrackSort } from '../../../shared/types'
 import { player } from '../audio/player'
@@ -161,7 +162,12 @@ export function TracksView(): React.JSX.Element {
                     }
                   >
                     {c.label}
-                    {sort.sort === c.sort ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                    {sort.sort === c.sort &&
+                      (sort.dir === 'asc' ? (
+                        <ChevronUp size={14} aria-hidden />
+                      ) : (
+                        <ChevronDown size={14} aria-hidden />
+                      ))}
                   </button>
                 ) : (
                   c.label

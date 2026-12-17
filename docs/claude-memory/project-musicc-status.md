@@ -1,23 +1,30 @@
 ---
 name: project-musicc-status
-description: "Where the Musicc roadmap stands, including what stage 0.7 has not verified yet (as of 2026-12-17)"
+description: "Where the Musicc roadmap stands, plus the extra features added outside the roadmap (as of 2026-12-17)"
 metadata:
   node_type: memory
   type: project
-  originSessionId: 9e26cbe2-ded7-4aa1-8a04-6649f9ed2f4f
-  modified: 2026-12-17T06:34:51.545Z
+  originSessionId: e1b8275c-dd12-4377-a4f8-f9ff14f0aa04
+  modified: 2026-12-17T09:17:49.510Z
 ---
 
-As of 2026-12-16: stages 0.1–0.6 are done and verified, including Electron smoke tests. Stage 0.7 (basic UI) code is committed and pushed as `64fbd7e`. The user made that commit themselves, with an English message. `npm run check` passes with 138 tests, and with 142 after the theme option was added (the user committed and pushed it as `9c80cd4` on 2026-12-17). Commit `0861513` (2026-12-16) added `docs/claude-memory/` and `CLAUDE.md` so work can continue on another computer.
+As of 2026-12-17: stages 0.1–0.7 are done in code and pushed (`75baf1a`). `npm run check` passes with 167 tests.
 
-Done for 0.7:
-- 2026-12-17: the user checked media keys and the Windows media overlay by hand against a 9-point checklist and answered "udah lanjut" without reporting any failure. So it passed, though they didn't list results point by point.
+0.7 checks, all on 2026-12-17:
+- Media keys and the Windows overlay: the user checked them by hand and reported no failure.
+- Smoke test with 10,091 tracks passed. Scroll p95 was 17 ms (normal) and 21 ms (fast), with no long tasks. Blank rows filled within 40 ms. Covers: 834 thumbnails and 205 placeholders, `covers/` at 1.79 MB.
 
-Also done for 0.7:
-- 2026-12-17: smoke test with 10,091 tracks passed. Scroll p95 was 17 ms (normal) and 21 ms (fast), with no long tasks, and blank rows filled within 40 ms. The theme followed the system. Covers: 834 thumbnails and 205 placeholders, `covers/` at 1.79 MB.
-Still open: mark the DoD in `docs/specs/M0-0.7-ui.md` (including the manual theme option) and update `docs/ROADMAP.md`.
+Added on 2026-12-17 outside the roadmap, at the user's request (commits `9c80cd4`, `e15796c`, `75baf1a`, all made and pushed by the user):
+- Manual theme (System / Light / Dark) through `nativeTheme.themeSource` and `settings:getTheme/setTheme`.
+- Automatic title tidying: `src/main/scanner/filename.ts` (`tidyTrack`) runs during scan. `services/tidyTitles.ts` handles old tracks once per `TITLE_RULES_VERSION` (now 2). It cleans titles taken from YouTube rips and filenames, and never touches clean tags.
+- Lyrics: `lyrics:get` reads `<song>.lrc`, then `<song>.txt`, then embedded tags. There is a lyrics panel (mic button). Romanisation is basic: Hangul fully, Japanese kana only, kanji left as is. The user picked romanisation-only display, with a toggle for the original script. I must never type lyrics myself; the user supplies the .lrc files.
+- Icons switched from emoji to `lucide-react`. The app icon is the user's hamster photo, cropped and rounded, in `build/` and `resources/`. The window icon now shows on Windows too.
+- Shortcuts on the Desktop and in the Start Menu run `node_modules\electron\dist\electron.exe .` from the project folder. **After code changes, run `npx electron-vite build`**, or the shortcut keeps opening the old build.
 
-**Why:** the DoD has not been marked yet.
-**How to apply:** when the user says "lanjut", mark the 0.7 DoD, then move to M1 (search).
+Still open:
+- Mark the DoD in `docs/specs/M0-0.7-ui.md` and update `docs/ROADMAP.md`. Lyrics and title tidying are not on the roadmap yet.
+- The user asked about playlists (M2). I proposed doing M2 (2.1–2.4) before M1, since only 2.5 depends on search. They have not decided yet.
 
-Decisions the user made for 0.7: theme follows the system by default, with a manual override (System / Light / Dark in Settings, added 2026-12-17 via `nativeTheme.themeSource` + `settings:getTheme/setTheme`; smoke test with 10k tracks passed the same day), sidebar + content layout, small cover thumbnails. Cross-device support is limited to options A and B (move to a new laptop, same playlists on several laptops), done through playlist export/import keyed by fingerprint (roadmap stages 2.6/2.7).
+**How to apply:** when the user says "lanjut", confirm whether to do M2 or M1 first. After every code change, rebuild for the shortcut.
+
+Decisions for 0.7: theme follows the system by default with a manual override, sidebar + content layout, small cover thumbnails. Cross-device support is limited to options A and B, done through playlist export/import keyed by fingerprint (2.6/2.7).

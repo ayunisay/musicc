@@ -63,3 +63,6 @@ export interface ArtistRow {
   coverAlbumId: number | null
   coverKey: string | null
 }
+
+/** Pilihan tema: ikut Windows (bawaan) atau dipaksa terang/gelap. */
+export type ThemePref = 'system' | 'light' | 'dark'

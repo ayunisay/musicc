@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react'
 import type { EventContract } from '../../../shared/ipc-contract'
-import type { LibraryFolder } from '../../../shared/types'
+import type { LibraryFolder, ThemePref } from '../../../shared/types'
 import { plural } from '../format'
 import { bumpLibraryVersion, useLibraryVersion } from '../library'
 import { useIpc } from '../useIpc'
 
 type ScanProgress = EventContract['library:scanProgress']
+
+const THEMES: { value: ThemePref; label: string }[] = [
+  { value: 'system', label: 'Ikut sistem' },
+  { value: 'light', label: 'Terang' },
+  { value: 'dark', label: 'Gelap' }
+]
 
 function describeProgress(p: ScanProgress | undefined, f: LibraryFolder): string {
   if (p && p.phase === 'walking') return `Menelusuri… ${p.scanned} file ditemukan`
@@ -20,6 +26,7 @@ export function SettingsView(): React.JSX.Element {
   const [progress, setProgress] = useState<Record<number, ScanProgress>>({})
   const [error, setError] = useState<string | null>(null)
   const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [theme, setTheme] = useState<ThemePref | null>(null)
 
   const folders = useIpc(() => window.api.invoke('library:listFolders'), 'folders', version)
   const counts = useIpc(
@@ -46,11 +53,21 @@ export function SettingsView(): React.JSX.Element {
 
   useEffect(() => {
     void window.api.invoke('app:ping').then((r) => r.ok && setAppVersion(r.data.version))
+    void window.api.invoke('settings:getTheme').then((r) => r.ok && setTheme(r.data))
     return window.api.on('library:scanProgress', (p) => {
       setProgress((prev) => ({ ...prev, [p.folderId]: p }))
       if (p.phase === 'done') bumpLibraryVersion() // perbarui "terakhir dipindai"
     })
   }, [])
+
+  const onTheme = async (value: ThemePref): Promise<void> => {
+    setTheme(value) // langsung terasa; dikembalikan bila gagal disimpan
+    const r = await window.api.invoke('settings:setTheme', { theme: value })
+    if (r.ok) return setTheme(r.data)
+    setError(r.error.message)
+    const cur = await window.api.invoke('settings:getTheme')
+    if (cur.ok) setTheme(cur.data)
+  }
 
   const onAdd = async (): Promise<void> => {
     const r = await window.api.invoke('library:addFolder')
@@ -123,7 +140,24 @@ export function SettingsView(): React.JSX.Element {
       )}
 
       <h2>Tampilan</h2>
-      <p className="muted">Tema mengikuti pengaturan Windows (terang/gelap).</p>
+      <div className="theme-choice" role="group" aria-label="Tema">
+        {THEMES.map((t) => (
+          <button
+            key={t.value}
+            className={theme === t.value ? 'toggle on' : 'toggle'}
+            aria-pressed={theme === t.value}
+            onClick={() => void onTheme(t.value)}
+            data-theme-choice={t.value}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {theme === 'system'
+          ? 'Mengikuti pengaturan Windows (terang/gelap).'
+          : 'Dipilih manual; pengaturan Windows diabaikan.'}
+      </p>
 
       <p className="muted small">Musicc {appVersion ? `v${appVersion}` : ''}</p>
     </section>

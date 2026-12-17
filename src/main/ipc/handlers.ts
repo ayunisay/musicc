@@ -1,9 +1,10 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme } from 'electron'
 import type { DB } from '../db/connection'
 import { AppError } from '../errors'
 import type { LibraryScanner } from '../scanner/manager'
 import { addFolder, listFolders, removeFolder } from '../services/library'
 import { loadQueue, saveQueue } from '../services/queue'
+import { getTheme, setTheme } from '../services/theme'
 import { getAlbum, getArtist, listAlbums, listArtists } from '../services/albums'
 import { getTracks, listTrackIds, listTracks } from '../services/tracks'
 import { requireInt, requireRecord } from '../services/validate'
@@ -66,4 +67,11 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
 
   handle('queue:load', () => loadQueue(db))
   handle('queue:save', (req) => saveQueue(db, req))
+
+  handle('settings:getTheme', () => getTheme(db))
+  handle('settings:setTheme', (req) => {
+    const theme = setTheme(db, req)
+    nativeTheme.themeSource = theme // prefers-color-scheme di renderer ikut berubah
+    return theme
+  })
 }

@@ -1,7 +1,8 @@
 // Sumber kebenaran kontrak IPC. Ubah file ini dulu, baru implementasi.
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
-//   'search:*' (M1), 'playlist:*' (M2), 'eq:*' / 'settings:*' (M3)
-// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'albums:*', 'artists:*' (0.7)
+//   'search:*' (M1), 'playlist:*' (M2), 'eq:*' (M3)
+// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'albums:*', 'artists:*' (0.7),
+//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3)
 
 import type { QueueSnapshot } from './queue'
 import type {
@@ -10,6 +11,7 @@ import type {
   ArtistRow,
   LibraryFolder,
   TrackListQuery,
+  ThemePref,
   TrackRow,
   TrackSort
 } from './types'
@@ -63,6 +65,11 @@ export interface InvokeContract {
   /** Antrean terakhir yang disimpan; null bila belum ada / rusak. */
   'queue:load': { req: void; res: QueueSnapshot | null }
   'queue:save': { req: QueueSnapshot; res: void }
+
+  /** Bawaan 'system' (ikut Windows). */
+  'settings:getTheme': { req: void; res: ThemePref }
+  /** Disimpan dan langsung diterapkan ke semua jendela. */
+  'settings:setTheme': { req: { theme: ThemePref }; res: ThemePref }
 }
 
 /** Event main → renderer (webContents.send ↔ ipcRenderer.on). */
@@ -109,7 +116,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'artists:list': true,
   'artists:get': true,
   'queue:load': true,
-  'queue:save': true
+  'queue:save': true,
+  'settings:getTheme': true,
+  'settings:setTheme': true
 }
 
 const EVENT_CHANNELS: Record<EventChannel, true> = {

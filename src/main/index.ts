@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, dialog } from 'electron'
+import { app, shell, BrowserWindow, dialog, nativeTheme } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -11,6 +11,7 @@ import { chokidarWatch } from './scanner/watch'
 import { fsCoverStore, readFolderImage, resetNoCover, updateCovers } from './covers/covers'
 import { makeThumb } from './covers/native'
 import { readPicture } from './scanner/meta'
+import { getTheme } from './services/theme'
 
 // Harus sebelum app ready.
 registerMediaScheme()
@@ -67,6 +68,8 @@ app.whenReady().then(() => {
   }
 
   const database = db
+  // Sebelum jendela dibuat, supaya tidak berkedip tema yang salah saat dibuka.
+  nativeTheme.themeSource = getTheme(database)
   const coversDir = join(app.getPath('userData'), 'covers')
   const coverDeps = { readPicture, readFolderImage, makeThumb, store: fsCoverStore(coversDir) }
   handleMediaProtocol(database, coversDir)

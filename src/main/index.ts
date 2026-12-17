@@ -29,7 +29,8 @@ function createWindow(): void {
     show: false,
     autoHideMenuBar: true,
     title: 'Musicc',
-    ...(process.platform === 'linux' ? { icon } : {}),
+    // Windows/Linux: ikon jendela + taskbar (juga saat dev). macOS memakai ikon dari bundle app.
+    ...(process.platform !== 'darwin' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,

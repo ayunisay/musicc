@@ -1,0 +1,122 @@
+# M2 — Playlist kustom — rencana
+
+**Status: RENCANA (2026-12-21).** Belum ada kode. Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
+
+## Keputusan pengguna (2026-12-21)
+
+| Hal                | Keputusan                                                                                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lagu dobel         | **Satu lagu hanya boleh masuk sekali per playlist** (berbeda dari roadmap awal). Ditegakkan di DB. Menambah lagu yang sudah ada → dilewati, pengguna diberi tahu jumlah yang dilewati |
+| CRUD               | Sesuai roadmap: buat, ganti nama, hapus, duplikasi, tambah banyak, hapus lagu, ubah urutan                                                                                            |
+| 2.7 sinkron        | **Ditunda**, diputuskan setelah 2.4 jadi. Opsi yang dibahas: folder pilihan (OneDrive/Drive/Syncthing), Google Drive `appDataFolder` lewat akun Google, Firebase (Auth + Firestore)   |
+| File lagu di cloud | Di luar M2. Lagu tetap di laptop masing-masing; hanya daftar playlist yang nanti bisa disinkronkan                                                                                    |
+
+## Keputusan rinci (2026-12-21)
+
+Nomor 1, 2, 4, 6 dipilih pengguna; nomor 3 dan 5 memakai usulan bawaan (bisa diubah).
+
+1. **Folder pustaka dihapus** → lagunya terhapus dari DB dan ikut hilang dari playlist (cascade). Sebelum menghapus, tampilkan peringatan "N lagu dari folder ini ada di M playlist".
+2. **Nama playlist unik** (tanpa beda huruf besar/kecil, lewat `normalize()`). Nama bentrok saat duplikasi/impor → "Nama (2)".
+3. **Urutan playlist di sidebar**: urut nama.
+4. **"Tambah ke Playlist"**: menu klik kanan di baris lagu (view Lagu, detail Album/Artis/Playlist) dengan submenu daftar playlist + "Playlist baru…", sekalian "Putar" dan "Buka di Explorer". Ditambah tombol "Tambah ke playlist" di header detail Album/Artis.
+5. **Tautkan ulang file hilang**: lagu yang dipindah/di-rename di dalam pustaka sudah tersambung otomatis lewat fingerprint (0.4). Penggantian manual ("Ganti dengan lagu lain…") ditunda sampai M1, karena butuh pencarian untuk memilih pengganti. Di 2.4 cukup tanda "file hilang" + tombol hapus dari playlist.
+6. **Edit antrean manual** (pindah/hapus item) saat memutar playlist → tautan antrean ke playlist putus; perubahan playlist sesudahnya tidak masuk ke antrean.
+
+## 2.1 Skema (migrasi v2)
+
+```sql
+CREATE TABLE playlists (
+  id         INTEGER PRIMARY KEY,
+  name       TEXT    NOT NULL,
+  name_norm  TEXT    NOT NULL UNIQUE,   -- keputusan 2
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE playlist_tracks (
+  playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+  track_id    INTEGER NOT NULL REFERENCES tracks(id)    ON DELETE CASCADE,
+  position    INTEGER NOT NULL,          -- 0..n-1 tanpa celah, dijaga layanan
+  added_at    INTEGER NOT NULL,
+  PRIMARY KEY (playlist_id, track_id)    -- keputusan "satu lagu sekali"
+) WITHOUT ROWID;
+
+CREATE INDEX idx_playlist_tracks_order ON playlist_tracks(playlist_id, position);
+CREATE INDEX idx_playlist_tracks_track ON playlist_tracks(track_id);
+```
+
+- Kolom `id` sendiri dari roadmap tidak diperlukan lagi karena lagu tidak boleh dobel; `(playlist_id, track_id)` sudah mengenali satu baris.
+- `position` sengaja tidak `UNIQUE`, supaya reorder bisa menulis ulang posisi tanpa trik offset sementara. Keunikan dijaga layanan dan dites.
+- Cascade butuh `foreign_keys = ON`, sudah dipasang di `db/connection.ts`.
+- Batas: maks 20.000 lagu per playlist (sama dengan `MAX_QUEUE_ITEMS`).
+
+**DoD:** migrasi lolos tes (`tests/migrate.test.ts`): tabel terbentuk, lagu dobel ditolak, hapus playlist / hapus lagu → baris `playlist_tracks` ikut terhapus.
+
+## 2.2 Layanan CRUD
+
+`src/main/services/playlists.ts`. Semua operasi tulis dalam satu transaksi dan memperbarui `updated_at`.
+
+| Operasi      | Perilaku                                                                                                                                                    |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create       | Nama dirapikan (trim, tidak kosong, maks 200 karakter); opsional langsung diisi `trackIds`                                                                  |
+| rename       | Nama bentrok → `INVALID_INPUT` dengan pesan jelas                                                                                                           |
+| delete       | Cascade ke `playlist_tracks`                                                                                                                                |
+| duplicate    | Salin isi + urutan; nama "Nama (salinan)", lalu "(salinan 2)" dst.                                                                                          |
+| addTracks    | Ditambahkan di akhir sesuai urutan masuk; yang sudah ada / dobel di input / id tak dikenal dilewati. Mengembalikan `{ added, skipped }`                     |
+| removeTracks | Hapus lalu rapatkan posisi jadi 0..n-1                                                                                                                      |
+| reorder      | Terima urutan lengkap `trackIds`; harus berisi himpunan yang sama persis dengan isi playlist, kalau tidak → `INVALID_INPUT`. Posisi ditulis ulang sekaligus |
+
+**DoD:** semua operasi atomik dan teruji, termasuk kasus gagal di tengah (tidak ada perubahan setengah jadi) dan posisi selalu 0..n-1.
+
+## 2.3 Integrasi antrean
+
+Antrean tetap salinan (`QueueState` 0.6), dengan `source = { kind: 'playlist', id, label }`. Main mengirim event `playlist:changed` setiap kali isi/nama playlist berubah. Kalau antrean masih tertaut ke playlist itu, renderer mengambil urutan terbaru dan menerapkan fungsi murni baru `syncWithSource(state, trackIds, rng)` di `shared/queue.ts`:
+
+- Lagu dihapus dari playlist → dihapus dari antrean (`removeTracks`). Kalau itu lagu aktif → `detached`, tetap selesai diputar.
+- Lagu ditambahkan → acak mati: masuk di akhir; acak hidup: disisipkan di posisi acak di antara lagu berikutnya.
+- Urutan berubah → acak mati: lagu-lagu berikutnya mengikuti urutan baru, riwayat (sebelum lagu aktif) tetap; acak hidup: hanya `unshuffled` yang diperbarui.
+- Lagu aktif tidak pernah terputus.
+- Playlist diganti nama → label sumber ikut berubah. Playlist dihapus → antrean tetap, tautannya putus.
+- Edit antrean manual → tautan putus (keputusan 6).
+
+Karena lagu unik per playlist, item antrean bisa dicocokkan ke playlist cukup lewat `trackId`.
+
+**DoD:** semua skenario di atas punya unit test di `tests/queue.test.ts`.
+
+## 2.4 UI
+
+- **Sidebar**: daftar playlist di bawah judul "Playlist" (menggantikan "Segera hadir"), tombol **+** untuk membuat playlist (input nama langsung di sidebar).
+- **View Playlist** (`{ name: 'playlist'; id }` di `nav.ts`): header berisi nama, jumlah lagu, total durasi, tombol **Putar semua** / **Acak**, menu ganti nama / duplikasi / hapus (dengan konfirmasi). Daftar lagu dengan pegangan drag, tombol hapus per baris, tanda "file hilang" (sudah ada di `TrackRowItem`).
+- **Drag-and-drop**: `@dnd-kit/core` + `@dnd-kit/sortable` (sesuai stack). Juga bisa lewat keyboard (sensor keyboard dnd-kit). ⚠️ Perlu dicek cara memadukannya dengan daftar virtualized untuk playlist besar.
+- **Tambah ke playlist**: lihat keputusan 4. Hasilnya ditampilkan lewat toast singkat, misalnya "12 lagu ditambahkan, 3 sudah ada".
+- **Hapus folder pustaka**: peringatan (keputusan 1).
+
+**DoD:** urutan tersimpan setelah restart; uji jalan lewat CDP: buat playlist, tambah lagu, drag ubah urutan, restart, urutan sama; putar playlist lalu ubah isinya, dan lagu aktif tidak terputus.
+
+## 2.5 Pencarian playlist
+
+Menunggu M1. Mengisi slot Playlist di hasil pencarian 1.2.
+
+## 2.6 Ekspor/impor
+
+Sesuai roadmap: `.musicc-playlist.json` (fingerprint + judul/artis/durasi cadangan) dan `.m3u8`. Impor membuat playlist baru; lagu dobel di file impor masuk sekali saja. Detail format ditulis di spec ini sebelum 2.6 dikerjakan.
+
+## 2.7 Sinkron (ditunda)
+
+Lihat keputusan pengguna. Fondasinya tetap format 2.6.
+
+## IPC baru (kontrak diubah dulu, prefix `playlist:*`)
+
+| Channel                  | Request                              | Response                                   |
+| ------------------------ | ------------------------------------ | ------------------------------------------ |
+| `playlist:list`          | –                                    | `PlaylistRow[]` (id, nama, jumlah, durasi) |
+| `playlist:get`           | `{ playlistId }`                     | `{ playlist, tracks: TrackRow[] }`         |
+| `playlist:ids`           | `{ playlistId }`                     | `number[]` lagu yang bisa diputar          |
+| `playlist:create`        | `{ name, trackIds? }`                | `PlaylistRow`                              |
+| `playlist:rename`        | `{ playlistId, name }`               | `PlaylistRow`                              |
+| `playlist:delete`        | `{ playlistId }`                     | `void`                                     |
+| `playlist:duplicate`     | `{ playlistId }`                     | `PlaylistRow`                              |
+| `playlist:addTracks`     | `{ playlistId, trackIds }`           | `{ added, skipped }`                       |
+| `playlist:removeTracks`  | `{ playlistId, trackIds }`           | `void`                                     |
+| `playlist:reorder`       | `{ playlistId, trackIds }` (lengkap) | `void`                                     |
+| Event `playlist:changed` | `{ playlistId, deleted?: true }`     | –                                          |

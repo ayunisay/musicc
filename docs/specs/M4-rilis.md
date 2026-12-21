@@ -60,7 +60,7 @@ Otomatis lewat GitHub Actions (`.github/workflows/rilis.yml`, ditambahkan 2026-1
 Catatan:
 
 - Menjalankan ulang workflow untuk tag yang sudah punya rilis akan gagal di langkah terakhir (rilisnya sudah ada); hapus rilisnya dulu kalau memang perlu diulang.
-- v1.0.1 (2026-12-21) adalah rilis pertama lewat Actions: build dan tes lolos, tapi saat itu workflow memakai `electron-builder --publish always`, yang membuat **dua** rilis `v1.0.1` sekaligus dengan berkas terpecah (blockmap di satu, `.exe` + `latest.yml` di yang lain). Karena itu sekarang rilis dibuat dengan `gh`, dan skrip `release:win` dihapus.
+- v1.0.1 (2026-12-21) adalah rilis pertama lewat Actions: build dan tes lolos, tapi saat itu workflow memakai `electron-builder --publish always`, yang membuat **dua** rilis `v1.0.1` sekaligus dengan berkas terpecah (blockmap di satu, `.exe` + `latest.yml` di yang lain). Karena itu sekarang rilis dibuat dengan `gh`, dan skrip `release:win` dihapus. Kedua rilis ganda lalu dihapus, tag `v1.0.1` dipindah ke `7236c91` (versi tetap 1.0.1), dan workflow yang sudah diperbaiki menerbitkan ulang **satu** rilis v1.0.1 dengan ketiga berkas, ditandai Latest.
 - Cara manual (cadangan kalau Actions bermasalah): `npm run build:win`, push tag, lalu di GitHub
   **Releases → Draft a new release**, pilih tag, unggah ketiga berkas dari `C:\laragon\www\musicc\dist`
   (jendela upload sering membuka folder lain, dan rilis pertama sempat berisi berkas yang salah), lalu

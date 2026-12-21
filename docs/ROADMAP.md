@@ -38,10 +38,12 @@ Keputusan lain: EQ **10-band** (mode 5-band = tampilan sederhana di atasnya). To
 | 0.4 ✅ | Pemindai pustaka        | Telusuri folder, baca tag di worker thread, upsert DB, ID stabil via fingerprint, watch via chokidar, event progres                              | File dipindah → `track_id` sama; file dihapus → `status='missing'`; pindai ulang tanpa perubahan → 0 penulisan |
 | 0.5 ✅ | Audio engine            | Custom protocol `musicc-media://` (dukung range request); graf `source → slot DSP (pass-through) → master gain → output`; play/pause/seek/volume | MP3/FLAC/M4A diputar, seek akurat, tanpa klik saat pause/ganti lagu                                            |
 | 0.6 ✅ | Queue Manager           | Antrean `track_id[]`, indeks aktif, urutan acak, repeat, referensi sumber; persisten                                                             | Unit test next/prev/acak/repeat; antrean pulih setelah restart                                                 |
-| 0.7    | UI dasar                | Daftar pustaka virtualized, bar Now Playing                                                                                                      | Scroll 10 ribu lagu mulus                                                                                      |
+| 0.7 ✅ | UI dasar                | Daftar pustaka virtualized, bar Now Playing                                                                                                      | Scroll 10 ribu lagu mulus                                                                                      |
 
 Paralel: setelah 0.2 selesai, **0.3, 0.4, 0.5** boleh dikerjakan bersamaan (0.4 tidak menambah migrasi kecuali disepakati).
 **Gerbang:** playback & transisi antar-lagu stabil sebelum M1.
+
+Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, lirik (`.lrc`/`.txt`/tag + romanisasi dasar), ikon `lucide-react` + ikon app. Detail di `specs/M0-0.7-ui.md` bagian "Tambahan di luar lingkup".
 
 ## Milestone 1 — Pencarian instan
 

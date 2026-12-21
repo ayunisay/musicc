@@ -21,8 +21,9 @@ Added on 2026-12-17 outside the roadmap, at the user's request (commits `9c80cd4
 - Icons switched from emoji to `lucide-react`. The app icon is the user's hamster photo, cropped and rounded, in `build/` and `resources/`. The window icon now shows on Windows too.
 - Shortcuts on the Desktop and in the Start Menu run `node_modules\electron\dist\electron.exe .` from the project folder. **After code changes, run `npx electron-vite build`**, or the shortcut keeps opening the old build.
 
+On 2026-12-21 the 0.7 DoD was checked off in `docs/specs/M0-0.7-ui.md` (with measurements), 0.7 got its ✅ in `docs/ROADMAP.md`, and the off-roadmap features are recorded in the spec's "Tambahan di luar lingkup" section. For the theme and Play all/Shuffle items only code evidence exists; no run results were recorded.
+
 Still open:
-- Mark the DoD in `docs/specs/M0-0.7-ui.md` and update `docs/ROADMAP.md`. Lyrics and title tidying are not on the roadmap yet.
 - The user asked about playlists (M2). I proposed doing M2 (2.1–2.4) before M1, since only 2.5 depends on search. They have not decided yet.
 
 **How to apply:** when the user says "lanjut", confirm whether to do M2 or M1 first. After every code change, rebuild for the shortcut.

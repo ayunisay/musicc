@@ -1,5 +1,5 @@
 - [User profile](user-profile.md) — Indonesian speaker building Musicc; short approvals, picks recommended options
-- [Musicc status](project-musicc-status.md) — 0.7 done + theme, title tidying, lyrics, icons, shortcut; next: DoD, then M2 or M1
+- [Musicc status](project-musicc-status.md) — 0.7 done + theme, title tidying, lyrics, icons, shortcut; DoD marked; next: M2 or M1
 - [Git workflow](feedback-git-workflow.md) — commit only on request; user commits/pushes too, check git state first
 - [GitHub remote](reference-github-remote.md) — origin ayunisay/musicc main; no gh CLI
 - [Smoke testing](reference-smoke-testing.md) — Electron + CDP end-to-end test recipe with isolated user data

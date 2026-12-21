@@ -44,15 +44,24 @@
 
 ## Cara merilis versi baru
 
-1. Naikkan `version` di `package.json` (mis. `1.0.1`), commit, push.
-2. `npm run build:win` → `dist/musicc-<versi>-setup.exe`, `dist/musicc-<versi>-setup.exe.blockmap`,
-   `dist/latest.yml`.
-3. Buat tag dulu supaya form rilis tidak menolak ("Make sure you have a valid tag"):
+Otomatis lewat GitHub Actions (`.github/workflows/rilis.yml`, ditambahkan 2026-12-21):
+
+1. Naikkan `version` di `package.json` (mis. `1.0.1`), commit, push ke `main`.
+2. Buat dan push tag yang **sama persis** dengan versinya:
    `git tag -a v<versi> -m "Musicc <versi>"` lalu `git push origin v<versi>`.
-4. Di GitHub: **Releases → Draft a new release**, **pilih** tag `v<versi>` dari daftar, unggah **ketiga** berkas itu,
-   lalu **Publish release**. Tanpa `latest.yml` app tidak bisa menemukan versi baru.
-   - Alternatif otomatis: set `GH_TOKEN` (token GitHub dengan izin `repo` / Contents: write), lalu
-     `npm run release:win`.
-   - Ambil berkas dari `C:\laragon\www\musicc\dist`; jendela upload sering membuka folder terakhir
-     (mis. Downloads), dan rilis pertama sempat berisi berkas yang salah.
+3. Workflow **Rilis** jalan di runner `windows-latest` (~10 menit ⚠️): cek tag = versi
+   `package.json` (beda → gagal di awal), `npm ci`, `npm run check`, `electron-vite build`, lalu
+   `electron-builder --win --publish always` dengan `GITHUB_TOKEN` bawaan. electron-builder membuat rilis
+   yang langsung terbit (`releaseType: release`) dan mengunggah `musicc-<versi>-setup.exe`, `.blockmap`,
+   dan `latest.yml`. Progres: tab **Actions** di repo.
+4. Cek berkasnya lewat API publik (`/repos/ayunisay/musicc/releases/latest`).
 5. App yang terpasang menemukan versi baru dalam 6 jam, atau langsung lewat **Periksa pembaruan**.
+
+Catatan:
+
+- Rilis yang sudah terbit lebih dari 2 jam tidak ditimpa electron-builder (dilewati), jadi menjalankan
+  ulang workflow untuk tag lama tidak mengubah apa pun.
+- Cara manual (cadangan kalau Actions bermasalah): `npm run build:win`, push tag, lalu di GitHub
+  **Releases → Draft a new release**, pilih tag, unggah ketiga berkas dari `C:\laragon\www\musicc\dist`
+  (jendela upload sering membuka folder lain, dan rilis pertama sempat berisi berkas yang salah), lalu
+  **Publish release**.

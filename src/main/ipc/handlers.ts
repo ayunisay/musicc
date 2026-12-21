@@ -10,6 +10,7 @@ import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
 import { getArtist, listArtists } from '../services/artists'
 import { listFavoriteIds, listFavorites, setFavorites } from '../services/favorites'
+import { checkForUpdates, getUpdateStatus, installUpdate } from '../updater'
 import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
 import {
   addPlaylistTracks,
@@ -136,6 +137,10 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
     if (res.changed > 0) broadcast('favorites:changed', {})
     return res
   })
+
+  handle('update:status', () => getUpdateStatus())
+  handle('update:check', () => checkForUpdates())
+  handle('update:install', () => installUpdate())
 
   handle('settings:getTheme', () => getTheme(db))
   handle('settings:setTheme', (req) => {

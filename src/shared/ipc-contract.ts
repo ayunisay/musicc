@@ -3,7 +3,7 @@
 //   'search:*' (M1), 'eq:*' (M3)
 // Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'artists:*' (0.7),
 //   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*', 'playlist:*' (M2),
-//   'favorites:*' (favorit, di luar roadmap)
+//   'favorites:*' (favorit, di luar roadmap), 'update:*' (M4)
 
 import type { QueueSnapshot } from './queue'
 import type {
@@ -14,7 +14,8 @@ import type {
   TrackListQuery,
   ThemePref,
   TrackRow,
-  TrackSort
+  TrackSort,
+  UpdateStatus
 } from './types'
 
 export type ErrorCode =
@@ -102,6 +103,13 @@ export interface InvokeContract {
   /** Tandai / hapus tanda favorit. Id tak dikenal dilewati; mengembalikan jumlah yang berubah. */
   'favorites:set': { req: { trackIds: number[]; liked: boolean }; res: { changed: number } }
 
+  /** Status pembaruan otomatis saat ini. */
+  'update:status': { req: void; res: UpdateStatus }
+  /** Periksa pembaruan sekarang (unduh otomatis bila ada). */
+  'update:check': { req: void; res: UpdateStatus }
+  /** Tutup app dan pasang pembaruan yang sudah diunduh. */
+  'update:install': { req: void; res: void }
+
   /** Bawaan 'system' (ikut Windows). */
   'settings:getTheme': { req: void; res: ThemePref }
   /** Disimpan dan langsung diterapkan ke semua jendela. */
@@ -123,6 +131,7 @@ export interface EventContract {
   'playlist:changed': { playlistId: number; deleted?: true }
   /** Daftar favorit berubah. */
   'favorites:changed': Record<string, never>
+  'update:status': UpdateStatus
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -171,6 +180,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'favorites:ids': true,
   'favorites:list': true,
   'favorites:set': true,
+  'update:status': true,
+  'update:check': true,
+  'update:install': true,
   'settings:getTheme': true,
   'settings:setTheme': true
 }
@@ -180,7 +192,8 @@ const EVENT_CHANNELS: Record<EventChannel, true> = {
   'library:changed': true,
   'library:coversChanged': true,
   'playlist:changed': true,
-  'favorites:changed': true
+  'favorites:changed': true,
+  'update:status': true
 }
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key)

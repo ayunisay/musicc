@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { EventContract } from '../../../shared/ipc-contract'
-import type { LibraryFolder, ThemePref } from '../../../shared/types'
+import type { LibraryFolder, ThemePref, UpdateStatus } from '../../../shared/types'
 import { plural } from '../format'
 import { askConfirm } from '../dialog'
 import { bumpLibraryVersion, useLibraryVersion } from '../library'
 import { useIpc } from '../useIpc'
+import { checkForUpdates, installUpdate, useUpdateStatus } from '../updates'
 
 type ScanProgress = EventContract['library:scanProgress']
 
@@ -168,7 +169,56 @@ export function SettingsView(): React.JSX.Element {
           : 'Dipilih manual; pengaturan Windows diabaikan.'}
       </p>
 
-      <p className="muted small">Musicc {appVersion ? `v${appVersion}` : ''}</p>
+      <h2>Pembaruan</h2>
+      <UpdateSection appVersion={appVersion} />
     </section>
+  )
+}
+
+function describeUpdate(u: UpdateStatus): string {
+  switch (u.state) {
+    case 'disabled':
+      return 'Pembaruan otomatis hanya aktif di Musicc yang dipasang lewat installer.'
+    case 'idle':
+      return 'Musicc memeriksa pembaruan otomatis saat dibuka.'
+    case 'checking':
+      return 'Memeriksa pembaruan…'
+    case 'none':
+      return 'Musicc sudah versi terbaru.'
+    case 'downloading':
+      return `Mengunduh versi ${u.version}… ${u.percent}%`
+    case 'ready':
+      return `Versi ${u.version} sudah diunduh. Dipasang saat Musicc ditutup, atau sekarang.`
+    case 'error':
+      return u.message
+  }
+}
+
+function UpdateSection({ appVersion }: { appVersion: string | null }): React.JSX.Element {
+  const u = useUpdateStatus()
+  return (
+    <div className="update-box" data-update-state={u.state}>
+      <div>
+        <strong>Musicc {appVersion ? `v${appVersion}` : ''}</strong>
+        <p className="muted small" role="status">
+          {describeUpdate(u)}
+        </p>
+      </div>
+      {u.state === 'ready' ? (
+        <button className="primary" onClick={installUpdate} data-action="install-update">
+          Mulai ulang &amp; perbarui
+        </button>
+      ) : (
+        u.state !== 'disabled' && (
+          <button
+            onClick={() => void checkForUpdates()}
+            disabled={u.state === 'checking' || u.state === 'downloading'}
+            data-action="check-update"
+          >
+            Periksa pembaruan
+          </button>
+        )
+      )}
+    </div>
   )
 }

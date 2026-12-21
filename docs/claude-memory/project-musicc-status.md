@@ -21,7 +21,7 @@ Added on 2026-12-17 outside the roadmap, at the user's request (commits `9c80cd4
 - Automatic title tidying: `src/main/scanner/filename.ts` (`tidyTrack`) runs during scan. `services/tidyTitles.ts` handles old tracks once per `TITLE_RULES_VERSION` (now 2). It cleans titles taken from YouTube rips and filenames, and never touches clean tags.
 - Lyrics: `lyrics:get` reads `<song>.lrc`, then `<song>.txt`, then embedded tags. There is a lyrics panel (mic button). Romanisation is basic: Hangul fully, Japanese kana only, kanji left as is. The user picked romanisation-only display, with a toggle for the original script. I must never type lyrics myself; the user supplies the .lrc files.
 - Icons switched from emoji to `lucide-react`. The app icon is the user's hamster photo, cropped and rounded, in `build/` and `resources/`. The window icon now shows on Windows too.
-- Shortcuts on the Desktop and in the Start Menu run `node_modules\electron\dist\electron.exe .` from the project folder. **After code changes, run `npx electron-vite build`**, or the shortcut keeps opening the old build.
+- (Until 2026-12-21) shortcuts ran `electron.exe .` from the project folder; replaced by the installed app (see M4 below).
 
 On 2026-12-21 the 0.7 DoD was checked off in `docs/specs/M0-0.7-ui.md` (with measurements), 0.7 got its ✅ in `docs/ROADMAP.md`, and the off-roadmap features are recorded in the spec's "Tambahan di luar lingkup" section. For the theme and Play all/Shuffle items only code evidence exists; no run results were recorded.
 
@@ -42,6 +42,8 @@ Also on 2026-12-21, at the user's request:
 
 Favorit (off-roadmap, user picked it before 2.6) done on 2026-12-21: migration v3 `favorites` table, `favorites:*` IPC, ❤ in rows / now playing / context menu, "Disukai" view, queue source kind `liked` with live sync. 221 tests; CDP run test 15/15. Spec: `docs/specs/favorit.md`.
 
-**How to apply:** when the user says "lanjut", the next M2 stage is 2.6 (export/import `.musicc-playlist.json` / `.m3u8`, match by fingerprint) following the spec. Also offered: Favorit (❤ + auto playlist), M1 search. After every code change, rebuild for the shortcut.
+M4 (release) started 2026-12-21, user picked it after Favorit: one-click NSIS per-user installer, auto-update via GitHub Releases (`ayunisay/musicc`, electron-updater), old dev shortcuts to be deleted once the installed app works. `npm run build:win` → `dist/`; installer 114 MB; packaged app passed a CDP run test. Single-instance lock added. `postinstall` is now only `install-electron` (the rebuild step needed Python and is unnecessary). Release steps in `docs/specs/M4-rilis.md`; the real download+install update flow is untested until two releases exist. Never run `asar extract-file` from the project root: it overwrote `package.json` once. **Installed on 2026-12-21** (silent `/S`) to `%LOCALAPPDATA%\Programs\musicc`; the old dev shortcuts were deleted, and the Desktop/Start Menu "Musicc" shortcuts now open the installed 1.0.0. So `npx electron-vite build` no longer reaches the user: to let them try changes, bump `version`, `npm run build:win`, and reinstall (or publish a release so auto-update picks it up). `npm run dev` is for quick checks.
+
+**How to apply:** when the user says "lanjut", the next M2 stage is 2.6 (export/import `.musicc-playlist.json` / `.m3u8`, match by fingerprint) following the spec. Also offered: Favorit (❤ + auto playlist), M1 search. After code changes, the user only sees them after a new installer or release (see M4).
 
 Decisions for 0.7: theme follows the system by default with a manual override, sidebar + content layout, small cover thumbnails. Cross-device support is limited to options A and B, done through playlist export/import keyed by fingerprint (2.6/2.7).

@@ -13,15 +13,29 @@ import { makeThumb } from './covers/native'
 import { readPicture } from './scanner/meta'
 import { getTheme } from './services/theme'
 import { tidyExistingTitles } from './services/tidyTitles'
+import { startUpdater } from './updater'
+
+// Satu app saja per folder data: dua app yang menulis DB yang sama bisa saling bentrok.
+// Membuka Musicc lagi saat sudah terbuka → jendela yang ada dimunculkan.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
 
 // Harus sebelum app ready.
 registerMediaScheme()
 
 let db: DB | null = null
 let scanner: LibraryScanner | null = null
+let mainWindow: BrowserWindow | null = null
+
+app.on('second-instance', () => {
+  if (!mainWindow) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+})
 
 function createWindow(): void {
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1100,
     height: 720,
     minWidth: 720,
@@ -42,21 +56,26 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => mainWindow.show())
+  const win = mainWindow
+  win.on('ready-to-show', () => win.show())
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
+  win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+    win.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    win.loadFile(join(__dirname, '../renderer/index.html'))
   }
 }
 
 app.whenReady().then(() => {
+  if (!primary) return
   electronApp.setAppUserModelId('com.musicc.app')
 
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
@@ -93,6 +112,7 @@ app.whenReady().then(() => {
   })
   registerIpcHandlers(db, scanner)
   createWindow()
+  startUpdater((s) => broadcast('update:status', s))
   // Pindai ulang semua folder saat start (cepat bila tidak ada perubahan) + mulai memantau.
   scanner.start().catch((err) => console.error('[scanner]', err))
 

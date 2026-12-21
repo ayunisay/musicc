@@ -1,0 +1,53 @@
+# M4 — Rilis (installer Windows + pembaruan otomatis) — rencana & catatan
+
+**Status: installer jadi, teruji, dan terpasang di laptop pengguna (2026-12-21); rilis pertama di GitHub belum dibuat.**
+
+## Keputusan (pengguna, 2026-12-21)
+
+| Hal                | Keputusan                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Pembaruan otomatis | Lewat **GitHub Releases** repo `ayunisay/musicc` (`electron-updater`)                                         |
+| Installer          | NSIS **sekali klik**, per user, tanpa admin → `%LOCALAPPDATA%\Programs\musicc`; shortcut Desktop + Start Menu |
+| Shortcut lama      | Shortcut dev (menjalankan `electron.exe .` dari folder project) dihapus setelah app terpasang                 |
+| Platform           | Windows x64 saja; konfigurasi Mac/Linux bawaan template dibuang                                               |
+| Data               | Tetap di `%APPDATA%\musicc` (nama paket `musicc`), sama dengan versi dev; tidak dihapus saat uninstall        |
+
+## Yang dibuat
+
+- `electron-builder.yml`: target `nsis` x64, `oneClick`, `publish: github`, keluaran ke `dist/`.
+  Dipangkas: bahasa Chromium (cuma `en-US` + `id`) dan berkas `better-sqlite3` yang tidak dipakai
+  (source SQLite, file jadi Mac/Linux/ARM). Installer 131 MB → **114 MB**; sisanya inti Electron
+  (`musicc.exe` sendiri 237 MB sebelum dikompres).
+- `src/main/updater.ts`: cek 10 detik setelah dibuka lalu tiap 6 jam, unduh di latar, pasang saat app
+  ditutup atau lewat "Mulai ulang & perbarui". Mati saat dev (`app.isPackaged`). IPC `update:status`,
+  `update:check`, `update:install`, event `update:status`.
+- Pengaturan → bagian **Pembaruan** (versi, status, tombol). Toast saat versi baru selesai diunduh.
+- **Satu app per folder data** (`requestSingleInstanceLock`): membuka Musicc lagi memunculkan jendela
+  yang sudah ada, supaya dua app tidak menulis DB yang sama.
+- `lucide-react` pindah ke devDependencies (sudah dibundel Vite, tidak perlu ikut installer).
+- `postinstall` tinggal `install-electron`. `electron-builder install-app-deps` dibuang: ia mencoba
+  meng-compile `better-sqlite3` dari source dan gagal tanpa Python, padahal `better-sqlite3` 13 sudah
+  membawa file jadi (N-API) yang jalan di Node maupun Electron.
+
+## Verifikasi (2026-12-21)
+
+- [x] `npm run check` 221 tes hijau; `npm install` bersih.
+- [x] Uji jalan CDP pada `dist/win-unpacked/musicc.exe` dengan folder data terpisah: DB dibuat dan
+      dimigrasi ke v3, 20 lagu terpindai, cover dibuat, lagu terputar, versi `v1.0.0` tampil, cek
+      pembaruan selesai ("Belum ada rilis yang bisa dipasang di GitHub."), app kedua langsung keluar,
+      tanpa error halaman. Screenshot Pengaturan dicek.
+- [ ] Alur unduh + pasang pembaruan sungguhan: baru bisa diuji setelah ada dua rilis di GitHub
+      (mis. 1.0.0 terpasang, lalu 1.0.1 dirilis).
+- ⚠️ Installer tidak ditandatangani (tidak ada sertifikat code signing): Windows SmartScreen
+  menampilkan "Windows protected your PC" → **More info → Run anyway**.
+
+## Cara merilis versi baru
+
+1. Naikkan `version` di `package.json` (mis. `1.0.1`), commit, push.
+2. `npm run build:win` → `dist/musicc-<versi>-setup.exe`, `dist/musicc-<versi>-setup.exe.blockmap`,
+   `dist/latest.yml`.
+3. Di GitHub: **Releases → Draft a new release**, tag `v<versi>`, unggah **ketiga** berkas itu,
+   lalu **Publish release**. Tanpa `latest.yml` app tidak bisa menemukan versi baru.
+   - Alternatif otomatis: set `GH_TOKEN` (token GitHub dengan izin `repo` / Contents: write), lalu
+     `npm run release:win`.
+4. App yang terpasang menemukan versi baru dalam 6 jam, atau langsung lewat **Periksa pembaruan**.

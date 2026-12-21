@@ -81,3 +81,13 @@ export interface Lyrics {
   synced: boolean
   lines: LyricLine[]
 }
+
+/** Status pembaruan otomatis (M4). 'disabled' = bukan app terpasang (mis. saat dev). */
+export type UpdateStatus =
+  | { state: 'disabled' }
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'none'; checkedAt: number }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'error'; message: string }

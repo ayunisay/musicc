@@ -80,3 +80,5 @@ Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, 
 ## Milestone 4 — Rilis (opsional)
 
 `electron-builder`: installer Windows, ikon, auto-update bila perlu.
+
+**Status (2026-12-21):** installer sekali klik + pembaruan otomatis lewat GitHub Releases sudah jadi dan teruji; rilis pertama di GitHub belum dibuat. Detail dan cara merilis di `specs/M4-rilis.md`.

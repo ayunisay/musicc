@@ -565,6 +565,24 @@ input[type='range'] {
   gap: 6px;
 }
 
+.update-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.update-box p {
+  margin: 4px 0 0;
+}
+
+.update-box button {
+  flex: none;
+}
+
 .folders {
   list-style: none;
   padding: 0;

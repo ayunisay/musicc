@@ -73,5 +73,32 @@ export const MIGRATIONS: readonly Migration[] = [
         value TEXT NOT NULL
       );
     `
+  },
+  {
+    // M2 tahap 2.1 — rasional: docs/specs/M2-playlist.md
+    version: 2,
+    name: 'playlists',
+    up: /* sql */ `
+      CREATE TABLE playlists (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT    NOT NULL,
+        name_norm  TEXT    NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      -- Satu lagu hanya sekali per playlist → (playlist_id, track_id) jadi kunci.
+      -- position 0..n-1 tanpa celah dijaga layanan; sengaja tidak UNIQUE supaya reorder mudah.
+      CREATE TABLE playlist_tracks (
+        playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        track_id    INTEGER NOT NULL REFERENCES tracks(id)    ON DELETE CASCADE,
+        position    INTEGER NOT NULL,
+        added_at    INTEGER NOT NULL,
+        PRIMARY KEY (playlist_id, track_id)
+      ) WITHOUT ROWID;
+
+      CREATE INDEX idx_playlist_tracks_order ON playlist_tracks(playlist_id, position);
+      CREATE INDEX idx_playlist_tracks_track ON playlist_tracks(track_id);
+    `
   }
 ]

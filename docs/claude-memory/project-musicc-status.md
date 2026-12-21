@@ -38,6 +38,8 @@ Also on 2026-12-21, at the user's request:
 - Native `confirm()` was replaced by a styled pop-up (`askConfirm()` in `dialog.ts`, `Dialogs` in `Overlays.tsx`). The user found the native one ugly.
 - The **album UI was removed entirely** (user picked "hapus total" over auto-hiding). Their real library has 14 tracks and 0 albums, because the songs are YouTube rips. The `albums` table, scanner and covers stay, since track covers and artist avatars depend on them. `services/albums.ts` became `services/artists.ts`. For M1, don't build an "Album" search group unless asked.
 
-**How to apply:** when the user says "lanjut", continue M2 with 2.3 (`syncWithSource` in `shared/queue.ts` + renderer handling of `playlist:changed`) following the spec, then 2.6. After every code change, rebuild for the shortcut.
+2.3 (queue follows the playing playlist) done on 2026-12-21: `syncWithSource`/`unlink`/`relabelSource` in `shared/queue.ts`, `source.live` flag, `player.syncPlaylist` listening to `playlist:changed`; 214 tests; CDP run test 13/13. With shuffle off, the queue becomes exactly the playlist order (deviation from the spec's "history stays", so no track gets lost).
+
+**How to apply:** when the user says "lanjut", the next M2 stage is 2.6 (export/import `.musicc-playlist.json` / `.m3u8`, match by fingerprint) following the spec. Also offered: Favorit (❤ + auto playlist), M1 search. After every code change, rebuild for the shortcut.
 
 Decisions for 0.7: theme follows the system by default with a manual override, sidebar + content layout, small cover thumbnails. Cross-device support is limited to options A and B, done through playlist export/import keyed by fingerprint (2.6/2.7).

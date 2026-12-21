@@ -1,6 +1,6 @@
 # M2 — Playlist kustom — rencana
 
-**Status: BERJALAN.** 2.1 selesai (`5501e3b`), 2.2 selesai (`c707936`), 2.4 selesai (2026-12-21, dikerjakan sebelum 2.3 atas permintaan pengguna supaya bisa langsung dicoba). Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
+**Status: BERJALAN.** 2.1 selesai (`5501e3b`), 2.2 selesai (`c707936`), 2.4 selesai (`55cdafc`, dikerjakan sebelum 2.3 atas permintaan pengguna supaya bisa langsung dicoba), 2.3 selesai (2026-12-21). Berikutnya 2.6. Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
 
 ## Keputusan pengguna (2026-12-21)
 
@@ -92,6 +92,17 @@ Antrean tetap salinan (`QueueState` 0.6), dengan `source = { kind: 'playlist', i
 Karena lagu unik per playlist, item antrean bisa dicocokkan ke playlist cukup lewat `trackId`.
 
 **DoD:** semua skenario di atas punya unit test di `tests/queue.test.ts`.
+
+- [x] 15 unit test baru di `tests/queue.test.ts` (describe `syncWithSource`), `npm run check` 214 tes hijau.
+- [x] Uji jalan CDP 2026-12-21, 13/13 lolos: putar semua → tertaut; tambah lagu → masuk akhir antrean; hapus lewat ✕ → hilang dari antrean; ubah urutan → lagu berikutnya ikut; ganti nama → label antrean ikut; hapus lagu aktif → tetap jalan; hapus item di panel antrean → tautan putus dan edit playlist berikutnya tidak mengubah antrean; putar lagi → tertaut lagi; playlist dihapus → antrean tetap, tautan putus.
+
+Catatan implementasi (beda dari rencana di atas):
+
+- Tautan disimpan sebagai `source.live: true` (ikut tersimpan di snapshot antrean). Edit manual = `enqueue` (termasuk "Putar berikutnya"/"Tambah ke antrean" dari menu klik kanan), `remove`, `move`, `clearUpcoming`. Acak/repeat tidak memutus tautan.
+- **Acak mati: antrean disusun ulang persis mengikuti urutan playlist**, lagu aktif tetap aktif. Rencana awal "riwayat tetap" ditinggalkan: lagu yang dipindah ke atas lagu aktif akan hilang dari antrean dan tidak pernah diputar lagi.
+- Lagu aktif yang dihapus menjadi `detached`; "berikutnya" lanjut ke lagu yang tadinya menyusul dan masih ada.
+- Main tidak tahu soal antrean: renderer (`player.ts`) mendengar `playlist:changed`, mengambil `playlist:ids` + nama, lalu menerapkan `syncWithSource` + `relabelSource`. Hasil yang usang (ada perubahan lebih baru / antrean sudah diganti) dibuang.
+- Ikut diperbaiki: `remove()` (0.6) kehilangan tanda `detached` saat item terakhir dihapus padahal lagu aktif sudah terlepas.
 
 ## 2.4 UI
 

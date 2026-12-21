@@ -9,10 +9,13 @@ import {
   next,
   parseQueueSnapshot,
   prev,
+  relabelSource,
   remove,
   removeTracks,
   setQueue,
   setShuffle,
+  syncWithSource,
+  unlink,
   type QueueSource,
   type QueueState,
   type Step
@@ -27,6 +30,8 @@ import { engine, type AudioEngine } from './engine'
  * - Lagu selesai → otomatis lanjut (mengikuti repeat/acak).
  * - Lagu gagal diputar (file hilang/rusak) → dilewati, maksimal sepanjang antrean (tidak loop).
  * - Antrean + posisi disimpan (debounce) dan dipulihkan saat app dibuka, dalam keadaan jeda.
+ * - Antrean dari playlist tetap tertaut (`source.live`): playlist diedit → antrean menyesuaikan
+ *   (M2 2.3). Menyunting antrean sendiri memutus tautan itu.
  */
 
 export interface PlayerSnapshot {
@@ -52,6 +57,7 @@ export class Player {
   private saveTimer: ReturnType<typeof setTimeout> | null = null
   private lastPositionSave = 0
   private skipBudget = 0
+  private syncSeq = 0
 
   constructor(e: AudioEngine) {
     this.engine = e
@@ -75,6 +81,9 @@ export class Player {
       if (c.removed.length > 0)
         this.setQueueState(removeTracks(this.snap.queue, new Set(c.removed)))
       void this.refreshTracks([...c.updated, ...c.missing])
+    })
+    window.api.on('playlist:changed', ({ playlistId, deleted }) => {
+      void this.syncPlaylist(playlistId, deleted === true)
     })
     // Cover baru selesai dibuat → perbarui coverKey lagu aktif (bar Now Playing, Media Session).
     window.api.on('library:coversChanged', (c) => {
@@ -106,6 +115,30 @@ export class Player {
     })
     this.scheduleSave()
     void this.ensureTracks(queue)
+  }
+
+  /** Antrean masih tertaut ke playlist ini? */
+  private linkedTo(playlistId: number): boolean {
+    const src = this.snap.queue.source
+    return src?.kind === 'playlist' && src.id === playlistId && src.live === true
+  }
+
+  /** Playlist yang sedang diputar berubah → sesuaikan antrean tanpa mengganggu lagu aktif. */
+  private async syncPlaylist(playlistId: number, deleted: boolean): Promise<void> {
+    if (!this.linkedTo(playlistId)) return
+    if (deleted) return this.setQueueState(unlink(this.snap.queue))
+    const seq = ++this.syncSeq
+    const [ids, lists] = await Promise.all([
+      window.api.invoke('playlist:ids', { playlistId }),
+      window.api.invoke('playlist:list')
+    ])
+    // Abaikan hasil yang sudah usang (ada perubahan lebih baru, atau antrean sudah diganti).
+    if (seq !== this.syncSeq || !this.linkedTo(playlistId)) return
+    if (!ids.ok) return console.error('[player] playlist:ids', ids.error.message)
+    let queue = syncWithSource(this.snap.queue, ids.data)
+    const name = lists.ok ? lists.data.find((p) => p.id === playlistId)?.name : undefined
+    if (name !== undefined) queue = relabelSource(queue, name)
+    this.setQueueState(queue)
   }
 
   // ---------- perintah ----------
@@ -166,7 +199,7 @@ export class Player {
     this.remember(tracks)
     this.setQueueState(
       enqueue(
-        this.snap.queue,
+        unlink(this.snap.queue),
         tracks.map((t) => t.id),
         where
       )
@@ -174,15 +207,15 @@ export class Player {
   }
 
   remove(uid: string): void {
-    this.setQueueState(remove(this.snap.queue, uid))
+    this.setQueueState(remove(unlink(this.snap.queue), uid))
   }
 
   move(from: number, to: number): void {
-    this.setQueueState(move(this.snap.queue, from, to))
+    this.setQueueState(move(unlink(this.snap.queue), from, to))
   }
 
   clearUpcoming(): void {
-    this.setQueueState(clearUpcoming(this.snap.queue))
+    this.setQueueState(clearUpcoming(unlink(this.snap.queue)))
   }
 
   toggleShuffle(): void {

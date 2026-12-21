@@ -89,7 +89,8 @@ export function PlaylistView({ id }: { id: number }): React.JSX.Element {
   if (error) return <p className="view error">{error}</p>
   if (!data) return <section className="view" />
   const p = data.playlist
-  const source = { kind: 'playlist' as const, id: p.id, label: p.name }
+  // live: antrean ikut berubah saat playlist ini diedit (M2 2.3).
+  const source = { kind: 'playlist' as const, id: p.id, label: p.name, live: true }
 
   const save = async (next: TrackRow[]): Promise<void> => {
     setLocal({ base: data, tracks: next })

@@ -20,8 +20,7 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm test",
     "gen:library": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-library.ts",
-    "bench:scan": "vitest run --mode bench",
-    "release:win": "npm run check && electron-vite build && electron-builder --win --publish always"
+    "bench:scan": "vitest run --mode bench"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

@@ -51,16 +51,14 @@ Otomatis lewat GitHub Actions (`.github/workflows/rilis.yml`, ditambahkan 2026-1
    `git tag -a v<versi> -m "Musicc <versi>"` lalu `git push origin v<versi>`.
 3. Workflow **Rilis** jalan di runner `windows-latest` (~10 menit ⚠️): cek tag = versi
    `package.json` (beda → gagal di awal), `npm ci`, `npm run check`, `electron-vite build`, lalu
-   `electron-builder --win --publish always` dengan `GITHUB_TOKEN` bawaan. electron-builder membuat rilis
-   yang langsung terbit (`releaseType: release`) dan mengunggah `musicc-<versi>-setup.exe`, `.blockmap`,
-   dan `latest.yml`. Progres: tab **Actions** di repo.
+   `electron-builder --win --publish never`, lalu `gh release create` (token bawaan `GITHUB_TOKEN`) menerbitkan rilis sekali jadi berisi `musicc-<versi>-setup.exe`, `.blockmap`, dan `latest.yml`. Progres: tab **Actions** di repo.
 4. Cek berkasnya lewat API publik (`/repos/ayunisay/musicc/releases/latest`).
 5. App yang terpasang menemukan versi baru dalam 6 jam, atau langsung lewat **Periksa pembaruan**.
 
 Catatan:
 
-- Rilis yang sudah terbit lebih dari 2 jam tidak ditimpa electron-builder (dilewati), jadi menjalankan
-  ulang workflow untuk tag lama tidak mengubah apa pun.
+- Menjalankan ulang workflow untuk tag yang sudah punya rilis akan gagal di langkah terakhir (rilisnya sudah ada); hapus rilisnya dulu kalau memang perlu diulang.
+- v1.0.1 (2026-12-21) adalah rilis pertama lewat Actions: build dan tes lolos, tapi saat itu workflow memakai `electron-builder --publish always`, yang membuat **dua** rilis `v1.0.1` sekaligus dengan berkas terpecah (blockmap di satu, `.exe` + `latest.yml` di yang lain). Karena itu sekarang rilis dibuat dengan `gh`, dan skrip `release:win` dihapus.
 - Cara manual (cadangan kalau Actions bermasalah): `npm run build:win`, push tag, lalu di GitHub
   **Releases → Draft a new release**, pilih tag, unggah ketiga berkas dari `C:\laragon\www\musicc\dist`
   (jendela upload sering membuka folder lain, dan rilis pertama sempat berisi berkas yang salah), lalu

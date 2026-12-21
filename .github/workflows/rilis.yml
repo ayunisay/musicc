@@ -43,7 +43,16 @@ jobs:
       - name: Build
         run: npx electron-vite build
 
-      - name: Buat installer dan unggah ke rilis
-        run: npx electron-builder --win --publish always
+      - name: Buat installer
+        run: npx electron-builder --win --publish never
+
+      # Rilis dibuat sekali dengan gh, bukan lewat --publish always: pada v1.0.1 electron-builder
+      # membuat DUA rilis bertag sama sekaligus dan berkasnya terpecah di keduanya.
+      - name: Terbitkan rilis
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/musicc-*-setup.exe dist/musicc-*-setup.exe.blockmap dist/latest.yml \
+            --title "Musicc ${GITHUB_REF_NAME#v}" --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

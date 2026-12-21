@@ -18,7 +18,7 @@ export interface QueueItem {
   trackId: number
 }
 
-export type QueueSourceKind = 'library' | 'album' | 'artist' | 'playlist' | 'search'
+export type QueueSourceKind = 'library' | 'album' | 'artist' | 'playlist' | 'liked' | 'search'
 
 export interface QueueSource {
   kind: QueueSourceKind
@@ -387,7 +387,14 @@ export interface QueueSnapshot {
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
-const SOURCE_KINDS: readonly string[] = ['library', 'album', 'artist', 'playlist', 'search']
+const SOURCE_KINDS: readonly string[] = [
+  'library',
+  'album',
+  'artist',
+  'playlist',
+  'liked',
+  'search'
+]
 
 /**
  * Memvalidasi snapshot dari penyimpanan / IPC. Mengembalikan null bila bentuknya tidak valid.

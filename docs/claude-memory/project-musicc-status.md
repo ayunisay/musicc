@@ -40,6 +40,8 @@ Also on 2026-12-21, at the user's request:
 
 2.3 (queue follows the playing playlist) done on 2026-12-21: `syncWithSource`/`unlink`/`relabelSource` in `shared/queue.ts`, `source.live` flag, `player.syncPlaylist` listening to `playlist:changed`; 214 tests; CDP run test 13/13. With shuffle off, the queue becomes exactly the playlist order (deviation from the spec's "history stays", so no track gets lost).
 
+Favorit (off-roadmap, user picked it before 2.6) done on 2026-12-21: migration v3 `favorites` table, `favorites:*` IPC, ❤ in rows / now playing / context menu, "Disukai" view, queue source kind `liked` with live sync. 221 tests; CDP run test 15/15. Spec: `docs/specs/favorit.md`.
+
 **How to apply:** when the user says "lanjut", the next M2 stage is 2.6 (export/import `.musicc-playlist.json` / `.m3u8`, match by fingerprint) following the spec. Also offered: Favorit (❤ + auto playlist), M1 search. After every code change, rebuild for the shortcut.
 
 Decisions for 0.7: theme follows the system by default with a manual override, sidebar + content layout, small cover thumbnails. Cross-device support is limited to options A and B, done through playlist export/import keyed by fingerprint (2.6/2.7).

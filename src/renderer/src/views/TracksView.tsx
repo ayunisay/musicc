@@ -24,6 +24,7 @@ const COLUMNS: { sort: TrackSort | null; label: string; cls: string }[] = [
   { sort: null, label: '#', cls: 'c-num' },
   { sort: 'title', label: 'Judul', cls: 'c-title' },
   { sort: 'artist', label: 'Artis', cls: 'c-artist' },
+  { sort: null, label: '', cls: 'c-like' },
   { sort: 'duration', label: 'Durasi', cls: 'c-dur' }
 ]
 

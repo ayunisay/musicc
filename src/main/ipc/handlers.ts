@@ -9,6 +9,7 @@ import { getTheme, setTheme } from '../services/theme'
 import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
 import { getArtist, listArtists } from '../services/artists'
+import { listFavoriteIds, listFavorites, setFavorites } from '../services/favorites'
 import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
 import {
   addPlaylistTracks,
@@ -57,6 +58,7 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
       })
     }
     for (const playlistId of changedPlaylistIds) broadcast('playlist:changed', { playlistId })
+    broadcast('favorites:changed', {}) // lagu folder itu ikut hilang dari favorit (cascade)
   })
 
   handle('library:folderPlaylistUsage', (req) => folderPlaylistUsage(db, req))
@@ -125,6 +127,14 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('playlist:reorder', (req) => {
     reorderPlaylist(db, req)
     broadcast('playlist:changed', { playlistId: req.playlistId })
+  })
+
+  handle('favorites:ids', (req) => listFavoriteIds(db, req))
+  handle('favorites:list', () => listFavorites(db))
+  handle('favorites:set', (req) => {
+    const res = setFavorites(db, req)
+    if (res.changed > 0) broadcast('favorites:changed', {})
+    return res
   })
 
   handle('settings:getTheme', () => getTheme(db))

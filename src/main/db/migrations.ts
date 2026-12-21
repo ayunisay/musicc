@@ -100,5 +100,17 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX idx_playlist_tracks_order ON playlist_tracks(playlist_id, position);
       CREATE INDEX idx_playlist_tracks_track ON playlist_tracks(track_id);
     `
+  },
+  {
+    // Favorit (di luar roadmap, 2026-12-21) — rasional: docs/specs/favorit.md
+    version: 3,
+    name: 'favorites',
+    up: /* sql */ `
+      CREATE TABLE favorites (
+        track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        added_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_favorites_added ON favorites(added_at);
+    `
   }
 ]

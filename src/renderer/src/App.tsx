@@ -10,6 +10,7 @@ import { Sidebar } from './components/Sidebar'
 import { back, useView, type View } from './nav'
 import { ArtistsView } from './views/ArtistsView'
 import { ArtistView } from './views/ArtistView'
+import { LikedView } from './views/LikedView'
 import { PlaylistView } from './views/PlaylistView'
 import { SettingsView } from './views/SettingsView'
 import { TracksView } from './views/TracksView'
@@ -24,6 +25,8 @@ function renderView(v: View): React.JSX.Element {
       return <ArtistView key={v.id} id={v.id} />
     case 'playlist':
       return <PlaylistView key={v.id} id={v.id} />
+    case 'liked':
+      return <LikedView />
     case 'settings':
       return <SettingsView />
   }

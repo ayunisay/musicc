@@ -6,6 +6,7 @@ export type View =
   | { name: 'artists' }
   | { name: 'artist'; id: number }
   | { name: 'playlist'; id: number }
+  | { name: 'liked' }
   | { name: 'settings' }
 
 const MAX_HISTORY = 50

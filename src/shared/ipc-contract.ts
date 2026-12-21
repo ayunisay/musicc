@@ -2,7 +2,8 @@
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
 //   'search:*' (M1), 'eq:*' (M3)
 // Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'artists:*' (0.7),
-//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*', 'playlist:*' (M2)
+//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*', 'playlist:*' (M2),
+//   'favorites:*' (favorit, di luar roadmap)
 
 import type { QueueSnapshot } from './queue'
 import type {
@@ -94,6 +95,13 @@ export interface InvokeContract {
   /** Urutan lengkap; harus berisi himpunan lagu yang sama persis dengan isi playlist. */
   'playlist:reorder': { req: { playlistId: number; trackIds: number[] }; res: void }
 
+  /** Id lagu favorit, terbaru disukai dulu. playableOnly: lewati yang filenya hilang. */
+  'favorites:ids': { req: { playableOnly: boolean }; res: number[] }
+  /** Lagu favorit (termasuk yang filenya hilang), terbaru disukai dulu. */
+  'favorites:list': { req: void; res: TrackRow[] }
+  /** Tandai / hapus tanda favorit. Id tak dikenal dilewati; mengembalikan jumlah yang berubah. */
+  'favorites:set': { req: { trackIds: number[]; liked: boolean }; res: { changed: number } }
+
   /** Bawaan 'system' (ikut Windows). */
   'settings:getTheme': { req: void; res: ThemePref }
   /** Disimpan dan langsung diterapkan ke semua jendela. */
@@ -113,6 +121,8 @@ export interface EventContract {
   'library:coversChanged': { albumIds: number[] }
   /** Playlist dibuat, diganti nama, isinya berubah, atau dihapus (deleted: true). */
   'playlist:changed': { playlistId: number; deleted?: true }
+  /** Daftar favorit berubah. */
+  'favorites:changed': Record<string, never>
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -158,6 +168,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'playlist:addTracks': true,
   'playlist:removeTracks': true,
   'playlist:reorder': true,
+  'favorites:ids': true,
+  'favorites:list': true,
+  'favorites:set': true,
   'settings:getTheme': true,
   'settings:setTheme': true
 }
@@ -166,7 +179,8 @@ const EVENT_CHANNELS: Record<EventChannel, true> = {
   'library:scanProgress': true,
   'library:changed': true,
   'library:coversChanged': true,
-  'playlist:changed': true
+  'playlist:changed': true,
+  'favorites:changed': true
 }
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key)

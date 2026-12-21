@@ -22,6 +22,7 @@ import { navigate } from '../nav'
 import { useStore } from '../store'
 import { lyricsOpen, queueOpen } from '../ui'
 import { Cover } from './Cover'
+import { LikeButton } from './LikeButton'
 
 const REPEAT_LABEL = { off: 'Ulang: mati', all: 'Ulang: semua', one: 'Ulang: satu lagu' } as const
 
@@ -64,6 +65,7 @@ export function NowPlaying(): React.JSX.Element {
               </button>
               {s.state === 'error' && <span className="np-error">{s.error}</span>}
             </div>
+            <LikeButton track={track} size={18} />
           </>
         ) : (
           <span className="muted">Pilih lagu untuk diputar</span>

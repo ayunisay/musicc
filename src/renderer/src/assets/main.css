@@ -14,6 +14,7 @@
   --accent-fg: #ffffff;
   --danger: #c0392b;
   --danger-strong: #c0392b; /* latar tombol hapus (teks putih) */
+  --like: #e0245e;
   --placeholder: linear-gradient(135deg, #dcdce4, #c9c9d4);
   --shadow: 0 8px 28px rgb(0 0 0 / 14%);
   --np-height: 84px;
@@ -41,6 +42,7 @@
     --accent-fg: #0b0b0f;
     --danger: #ff6b5e;
     --danger-strong: #d23f35;
+    --like: #ff4f86;
     --placeholder: linear-gradient(135deg, #2c2c36, #23232b);
     --shadow: 0 8px 28px rgb(0 0 0 / 50%);
   }
@@ -329,7 +331,7 @@ input[type='range'] {
 /* ---------- tabel lagu ---------- */
 
 .track-table {
-  --cols: 48px minmax(0, 2.2fr) minmax(0, 1.4fr) 64px 36px;
+  --cols: 48px minmax(0, 2.2fr) minmax(0, 1.4fr) 32px 64px 36px;
 }
 
 .view-tracks {
@@ -857,7 +859,7 @@ svg.lucide {
 }
 
 .track-table.with-handle {
-  --cols: 14px 44px minmax(0, 2.2fr) minmax(0, 1.4fr) 64px 36px;
+  --cols: 14px 44px minmax(0, 2.2fr) minmax(0, 1.4fr) 32px 64px 36px;
 }
 
 .track-row > .c-handle {
@@ -1165,4 +1167,54 @@ button.danger:hover:not(:disabled) {
 .toast.error {
   background: var(--danger);
   color: #fff;
+}
+
+/* ---------- favorit ---------- */
+
+button.like {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  color: var(--fg-muted);
+}
+
+button.like:hover:not(:disabled) {
+  color: var(--fg);
+  background: transparent;
+}
+
+button.like.on,
+button.like.on:hover:not(:disabled) {
+  color: var(--like);
+}
+
+button.like.on:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.track-row > .c-like {
+  overflow: visible;
+}
+
+/* Di baris lagu: hati kosong muncul saat diarahkan; hati terisi selalu tampil. */
+.c-like button.like:not(.on) {
+  visibility: hidden;
+}
+
+.track-row:hover .c-like button.like,
+.track-row:focus-within .c-like button.like {
+  visibility: visible;
+}
+
+.np-track button.like {
+  flex: none;
+  margin-left: 4px;
+}
+
+.liked-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
+  background: linear-gradient(135deg, #6f4ef2, #e0457b);
 }

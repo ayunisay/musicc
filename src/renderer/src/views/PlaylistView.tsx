@@ -1,5 +1,5 @@
 import { Ellipsis, GripVertical, ListMusic, Play, Shuffle } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PlaylistRow, TrackRow } from '../../../shared/types'
 import { useEngine } from '../audio/useEngine'
 import { TrackRowItem } from '../components/TrackRowItem'
@@ -11,13 +11,12 @@ import { usePlaylistVersion } from '../playlists'
 import { showToast } from '../toast'
 import { playlistActionEntries } from '../trackMenu'
 import { useIpc } from '../useIpc'
+import { ROW, useVirtualRange } from '../useVirtualRange'
 
 // Daftar lagu playlist, virtual (playlist bisa sampai 20.000 lagu). Semua baris sudah dimuat
 // (playlist:get), jadi virtualisasi cukup memotong array. Tinggi baris tetap → posisi = i × ROW.
 // Ubah urutan: seret pegangan (pointer) atau Alt+↑/↓ di baris. Perubahan langsung tampil
 // (optimistik), lalu disimpan lewat playlist:reorder; gagal → kembali ke data dari main.
-const ROW = 36
-const OVERSCAN = 10
 const EDGE = 48 // jarak dari tepi atas/bawah yang memicu gulir otomatis saat menyeret
 const SCROLL_STEP = 14
 
@@ -41,42 +40,12 @@ export function PlaylistView({ id }: { id: number }): React.JSX.Element {
   const [local, setLocal] = useState<{ base: Data; tracks: TrackRow[] } | null>(null)
   const tracks = data && local?.base === data ? local.tracks : (data?.tracks ?? [])
 
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const hasRows = tracks.length > 0
+  const { scrollRef, range } = useVirtualRange(hasRows)
   const spaceRef = useRef<HTMLDivElement>(null)
-  const [range, setRange] = useState({ start: 0, end: 50 })
   const [drag, setDrag] = useState<{ from: number; slot: number } | null>(null)
   const focusAfter = useRef<number | null>(null)
   const activeId = useEngine().trackId
-
-  const updateRange = useCallback(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const start = Math.max(0, Math.floor(el.scrollTop / ROW) - OVERSCAN)
-    const end = Math.ceil((el.scrollTop + el.clientHeight) / ROW) + OVERSCAN
-    setRange((r) => (r.start === start && r.end === end ? r : { start, end }))
-  }, [])
-
-  const hasRows = tracks.length > 0
-  useLayoutEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    let frame = 0
-    const onScroll = (): void => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        updateRange()
-      })
-    }
-    const ro = new ResizeObserver(onScroll)
-    ro.observe(el)
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      cancelAnimationFrame(frame)
-      ro.disconnect()
-      el.removeEventListener('scroll', onScroll)
-    }
-  }, [updateRange, hasRows])
 
   // Setelah pindah lewat keyboard: fokus tetap di baris yang dipindah.
   useEffect(() => {
@@ -282,6 +251,7 @@ export function PlaylistView({ id }: { id: number }): React.JSX.Element {
             <span className="c-artist" role="columnheader">
               Artis
             </span>
+            <span className="c-like" />
             <span className="c-dur" role="columnheader">
               Durasi
             </span>

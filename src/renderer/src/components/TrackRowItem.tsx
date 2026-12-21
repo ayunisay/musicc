@@ -4,6 +4,7 @@ import type { TrackRow } from '../../../shared/types'
 import { player } from '../audio/player'
 import { formatTime } from '../format'
 import { navigate } from '../nav'
+import { LikeButton } from './LikeButton'
 import { openTrackMenu } from '../trackMenu'
 
 interface Props {
@@ -91,6 +92,9 @@ export function TrackRowItem({
         >
           {t.artistName}
         </button>
+      </span>
+      <span className="c-like">
+        <LikeButton track={t} tabIndex={-1} />
       </span>
       <span className="c-dur">{t.durationMs !== null ? formatTime(t.durationMs / 1000) : ''}</span>
       <span className="c-act">

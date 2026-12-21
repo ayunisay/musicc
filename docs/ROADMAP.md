@@ -47,6 +47,8 @@ Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, 
 
 **Tampilan album dihapus (2026-12-21, keputusan pengguna):** pustaka pengguna berisi lagu tanpa tag album (hasil unduhan YouTube), jadi menu Album selalu kosong. Yang dihapus: menu & halaman Album, kolom/sortir Album, bagian Album di halaman artis, IPC `albums:*`. Tabel `albums` tetap ada karena cover lagu dan avatar artis memakainya. Akibatnya untuk M1: grup hasil pencarian "Album" (1.2) tidak dibuat kecuali diputuskan lain.
 
+**Favorit (2026-12-21, di luar roadmap):** tombol ❤ + playlist otomatis "Disukai", tabel `favorites` (migrasi v3). Detail di `specs/favorit.md`.
+
 ## Milestone 1 — Pencarian instan
 
 | #   | Tahap         | Hasil                                                                                                                           | DoD                                             |

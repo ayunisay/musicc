@@ -49,6 +49,9 @@ export interface PlaylistRow {
   updatedAt: number
 }
 
+/** Batas jumlah lagu per permintaan favorites:set (sama dengan MAX_QUEUE_ITEMS). */
+export const MAX_FAVORITE_BATCH = 20_000
+
 /** Batas jumlah lagu per playlist (sama dengan MAX_QUEUE_ITEMS). */
 export const MAX_PLAYLIST_TRACKS = 20_000
 /** Batas panjang nama playlist (karakter, setelah dirapikan). */

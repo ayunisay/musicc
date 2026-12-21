@@ -1,4 +1,4 @@
-import { ListMusic, Music, Plus, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Heart, ListMusic, Music, Plus, Settings, Users, type LucideIcon } from 'lucide-react'
 import { openMenu } from '../menu'
 import { goRoot, rootOf, useView, type View } from '../nav'
 import { createPlaylistFlow, usePlaylists } from '../playlists'
@@ -44,9 +44,8 @@ export function Sidebar(): React.JSX.Element {
           <Plus size={16} aria-hidden />
         </button>
       </div>
-      {lists.length === 0 ? (
-        <p className="nav-soon muted">Belum ada playlist</p>
-      ) : (
+      <ul className="nav-playlists">{item('liked', 'Disukai', Heart)}</ul>
+      {lists.length > 0 && (
         <ul className="nav-playlists">
           {lists.map((p) => {
             const on = view.name === 'playlist' && view.id === p.id

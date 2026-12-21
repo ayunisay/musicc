@@ -85,6 +85,7 @@ export class Player {
     window.api.on('playlist:changed', ({ playlistId, deleted }) => {
       void this.syncPlaylist(playlistId, deleted === true)
     })
+    window.api.on('favorites:changed', () => void this.syncLiked())
     // Cover baru selesai dibuat → perbarui coverKey lagu aktif (bar Now Playing, Media Session).
     window.api.on('library:coversChanged', (c) => {
       const cur = this.snap.current
@@ -139,6 +140,20 @@ export class Player {
     const name = lists.ok ? lists.data.find((p) => p.id === playlistId)?.name : undefined
     if (name !== undefined) queue = relabelSource(queue, name)
     this.setQueueState(queue)
+  }
+
+  /** Sedang memutar "Disukai" dan masih tertaut → ikuti perubahan favorit. */
+  private async syncLiked(): Promise<void> {
+    const live = (): boolean => {
+      const src = this.snap.queue.source
+      return src?.kind === 'liked' && src.live === true
+    }
+    if (!live()) return
+    const seq = ++this.syncSeq
+    const ids = await window.api.invoke('favorites:ids', { playableOnly: true })
+    if (seq !== this.syncSeq || !live()) return
+    if (!ids.ok) return console.error('[player] favorites:ids', ids.error.message)
+    this.setQueueState(syncWithSource(this.snap.queue, ids.data))
   }
 
   // ---------- perintah ----------

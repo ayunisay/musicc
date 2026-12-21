@@ -1,6 +1,8 @@
 import {
   Copy,
   FolderOpen,
+  Heart,
+  HeartOff,
   ListEnd,
   ListMusic,
   ListPlus,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { PlaylistRow, TrackRow } from '../../shared/types'
 import { player } from './audio/player'
+import { isLiked, toggleLike } from './favorites'
 import { openMenu, type MenuEntry } from './menu'
 import {
   addToPlaylist,
@@ -71,6 +74,9 @@ export function openTrackMenu(
       onSelect: () => player.enqueue([track], 'end')
     },
     { label: 'Tambah ke playlist', icon: ListPlus, submenu: playlistEntries([track]) },
+    isLiked(track.id)
+      ? { label: 'Hapus dari Disukai', icon: HeartOff, onSelect: () => toggleLike(track) }
+      : { label: 'Sukai', icon: Heart, onSelect: () => toggleLike(track) },
     'separator',
     ...(onRemove ? [{ label: 'Hapus dari playlist', icon: X, onSelect: onRemove }] : []),
     {

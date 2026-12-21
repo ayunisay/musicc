@@ -81,4 +81,4 @@ Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, 
 
 `electron-builder`: installer Windows, ikon, auto-update bila perlu.
 
-**Status (2026-12-21):** installer sekali klik + pembaruan otomatis lewat GitHub Releases sudah jadi dan teruji; rilis pertama di GitHub belum dibuat. Detail dan cara merilis di `specs/M4-rilis.md`.
+**Status (2026-12-21) ✅:** installer sekali klik + pembaruan otomatis lewat GitHub Releases; rilis `v1.0.0` sudah terbit. Detail dan cara merilis di `specs/M4-rilis.md`.

@@ -1,6 +1,6 @@
 # M4 — Rilis (installer Windows + pembaruan otomatis) — rencana & catatan
 
-**Status: installer jadi, teruji, dan terpasang di laptop pengguna (2026-12-21); rilis pertama di GitHub belum dibuat.**
+**Status: SELESAI (2026-12-21).** Installer terpasang di laptop pengguna; rilis `v1.0.0` terbit di GitHub.
 
 ## Keputusan (pengguna, 2026-12-21)
 
@@ -36,6 +36,7 @@
       dimigrasi ke v3, 20 lagu terpindai, cover dibuat, lagu terputar, versi `v1.0.0` tampil, cek
       pembaruan selesai ("Belum ada rilis yang bisa dipasang di GitHub."), app kedua langsung keluar,
       tanpa error halaman. Screenshot Pengaturan dicek.
+- [x] Rilis `v1.0.0` terbit (2026-12-21): tag `v1.0.0` → `43723c4`, tiga berkas terunggah, `releases/latest/download/latest.yml` bisa diakses publik dan cocok dengan build lokal.
 - [ ] Alur unduh + pasang pembaruan sungguhan: baru bisa diuji setelah ada dua rilis di GitHub
       (mis. 1.0.0 terpasang, lalu 1.0.1 dirilis).
 - ⚠️ Installer tidak ditandatangani (tidak ada sertifikat code signing): Windows SmartScreen
@@ -46,8 +47,12 @@
 1. Naikkan `version` di `package.json` (mis. `1.0.1`), commit, push.
 2. `npm run build:win` → `dist/musicc-<versi>-setup.exe`, `dist/musicc-<versi>-setup.exe.blockmap`,
    `dist/latest.yml`.
-3. Di GitHub: **Releases → Draft a new release**, tag `v<versi>`, unggah **ketiga** berkas itu,
+3. Buat tag dulu supaya form rilis tidak menolak ("Make sure you have a valid tag"):
+   `git tag -a v<versi> -m "Musicc <versi>"` lalu `git push origin v<versi>`.
+4. Di GitHub: **Releases → Draft a new release**, **pilih** tag `v<versi>` dari daftar, unggah **ketiga** berkas itu,
    lalu **Publish release**. Tanpa `latest.yml` app tidak bisa menemukan versi baru.
    - Alternatif otomatis: set `GH_TOKEN` (token GitHub dengan izin `repo` / Contents: write), lalu
      `npm run release:win`.
-4. App yang terpasang menemukan versi baru dalam 6 jam, atau langsung lewat **Periksa pembaruan**.
+   - Ambil berkas dari `C:\laragon\www\musicc\dist`; jendela upload sering membuka folder terakhir
+     (mis. Downloads), dan rilis pertama sempat berisi berkas yang salah.
+5. App yang terpasang menemukan versi baru dalam 6 jam, atau langsung lewat **Periksa pembaruan**.

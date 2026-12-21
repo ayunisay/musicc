@@ -37,8 +37,10 @@
       pembaruan selesai ("Belum ada rilis yang bisa dipasang di GitHub."), app kedua langsung keluar,
       tanpa error halaman. Screenshot Pengaturan dicek.
 - [x] Rilis `v1.0.0` terbit (2026-12-21): tag `v1.0.0` → `43723c4`, tiga berkas terunggah, `releases/latest/download/latest.yml` bisa diakses publik dan cocok dengan build lokal.
-- [ ] Alur unduh + pasang pembaruan sungguhan: baru bisa diuji setelah ada dua rilis di GitHub
-      (mis. 1.0.0 terpasang, lalu 1.0.1 dirilis).
+- [x] Alur unduh + pasang pembaruan sungguhan (2026-12-21): Musicc 1.0.0 yang terpasang memperbarui dirinya
+      ke 1.0.1 lewat **Periksa pembaruan → Mulai ulang & perbarui** (dicoba pengguna). Sesudahnya `musicc.exe`
+      versi 1.0.1.0 dan entri uninstall "Musicc 1.0.1". Saat itu rilis v1.0.1 masih ganda, jadi
+      pembaruan tetap jalan walau blockmap ada di rilis lain.
 - ⚠️ Installer tidak ditandatangani (tidak ada sertifikat code signing): Windows SmartScreen
   menampilkan "Windows protected your PC" → **More info → Run anyway**.
 

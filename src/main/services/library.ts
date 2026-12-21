@@ -3,6 +3,7 @@ import type { DB } from '../db/connection'
 import type { LibraryFolder } from '../../shared/types'
 import { AppError } from '../errors'
 import { pruneOrphans } from '../scanner/entities'
+import { compactPlaylists } from './playlists'
 import { requireInt, requireRecord } from './validate'
 
 const SELECT_FOLDER = /* sql */ `
@@ -43,20 +44,34 @@ export function addFolder(db: DB, folderPath: string, now = Date.now()): Library
 
 /**
  * Menghapus folder beserta semua lagunya (ON DELETE CASCADE).
- * Mengembalikan id lagu yang ikut terhapus, untuk event 'library:changed'.
+ * Lagu-lagu itu juga hilang dari playlist; posisi playlist yang terdampak dirapatkan lagi.
+ * Mengembalikan id lagu yang ikut terhapus (event 'library:changed') dan playlist yang
+ * isinya berubah (event 'playlist:changed').
  */
-export function removeFolder(db: DB, input: unknown): { removedTrackIds: number[] } {
+export function removeFolder(
+  db: DB,
+  input: unknown,
+  now = Date.now()
+): { removedTrackIds: number[]; changedPlaylistIds: number[] } {
   const folderId = requireInt(requireRecord(input, 'req').folderId, 'folderId', 1)
 
   return db.transaction(() => {
     const removedTrackIds = (
       db.prepare('SELECT id FROM tracks WHERE folder_id = ?').all(folderId) as { id: number }[]
     ).map((r) => r.id)
+    const changedPlaylistIds = db
+      .prepare(
+        `SELECT DISTINCT pt.playlist_id FROM playlist_tracks pt
+         JOIN tracks t ON t.id = pt.track_id WHERE t.folder_id = ? ORDER BY pt.playlist_id`
+      )
+      .pluck()
+      .all(folderId) as number[]
 
     const { changes } = db.prepare('DELETE FROM library_folders WHERE id = ?').run(folderId)
     if (changes === 0) throw new AppError('NOT_FOUND', `Folder ${folderId} tidak ditemukan`)
     pruneOrphans(db)
+    compactPlaylists(db, changedPlaylistIds, now)
 
-    return { removedTrackIds }
+    return { removedTrackIds, changedPlaylistIds }
   })()
 }

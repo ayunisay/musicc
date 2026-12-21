@@ -9,6 +9,18 @@ import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
 import { getAlbum, getArtist, listAlbums, listArtists } from '../services/albums'
 import { getTracks, listTrackIds, listTracks } from '../services/tracks'
+import {
+  addPlaylistTracks,
+  createPlaylist,
+  deletePlaylist,
+  duplicatePlaylist,
+  getPlaylist,
+  listPlaylistTrackIds,
+  listPlaylists,
+  removePlaylistTracks,
+  renamePlaylist,
+  reorderPlaylist
+} from '../services/playlists'
 import { requireInt, requireRecord } from '../services/validate'
 import { broadcast, handle } from './register'
 
@@ -34,7 +46,7 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('library:removeFolder', async (req) => {
     const folderId = requireInt(requireRecord(req, 'req').folderId, 'folderId', 1)
     await scanner.removeFolder(folderId)
-    const { removedTrackIds } = removeFolder(db, { folderId })
+    const { removedTrackIds, changedPlaylistIds } = removeFolder(db, { folderId })
     if (removedTrackIds.length > 0) {
       broadcast('library:changed', {
         added: [],
@@ -43,6 +55,7 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
         removed: removedTrackIds
       })
     }
+    for (const playlistId of changedPlaylistIds) broadcast('playlist:changed', { playlistId })
   })
 
   handle('library:rescan', (req) => {
@@ -71,6 +84,42 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('queue:save', (req) => saveQueue(db, req))
 
   handle('lyrics:get', (req) => getLyrics(db, req, readEmbeddedLyrics))
+
+  handle('playlist:list', () => listPlaylists(db))
+  handle('playlist:get', (req) => getPlaylist(db, req))
+  handle('playlist:ids', (req) => listPlaylistTrackIds(db, req))
+  handle('playlist:create', (req) => {
+    const playlist = createPlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: playlist.id })
+    return playlist
+  })
+  handle('playlist:rename', (req) => {
+    const playlist = renamePlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: playlist.id })
+    return playlist
+  })
+  handle('playlist:delete', (req) => {
+    deletePlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: req.playlistId, deleted: true })
+  })
+  handle('playlist:duplicate', (req) => {
+    const playlist = duplicatePlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: playlist.id })
+    return playlist
+  })
+  handle('playlist:addTracks', (req) => {
+    const res = addPlaylistTracks(db, req)
+    if (res.added > 0) broadcast('playlist:changed', { playlistId: req.playlistId })
+    return res
+  })
+  handle('playlist:removeTracks', (req) => {
+    removePlaylistTracks(db, req)
+    broadcast('playlist:changed', { playlistId: req.playlistId })
+  })
+  handle('playlist:reorder', (req) => {
+    reorderPlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: req.playlistId })
+  })
 
   handle('settings:getTheme', () => getTheme(db))
   handle('settings:setTheme', (req) => {

@@ -1,8 +1,8 @@
 // Sumber kebenaran kontrak IPC. Ubah file ini dulu, baru implementasi.
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
-//   'search:*' (M1), 'playlist:*' (M2), 'eq:*' (M3)
+//   'search:*' (M1), 'eq:*' (M3)
 // Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'albums:*', 'artists:*' (0.7),
-//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*'
+//   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*', 'playlist:*' (M2)
 
 import type { QueueSnapshot } from './queue'
 import type {
@@ -11,6 +11,7 @@ import type {
   ArtistRow,
   LibraryFolder,
   Lyrics,
+  PlaylistRow,
   TrackListQuery,
   ThemePref,
   TrackRow,
@@ -70,6 +71,31 @@ export interface InvokeContract {
   /** File .lrc/.txt di samping lagu, lalu lirik tertanam; null bila tidak ada. */
   'lyrics:get': { req: { trackId: number }; res: Lyrics | null }
 
+  /** Semua playlist, urut nama. */
+  'playlist:list': { req: void; res: PlaylistRow[] }
+  /** Lagu urut posisi, termasuk yang filenya hilang (status 'missing'). */
+  'playlist:get': {
+    req: { playlistId: number }
+    res: { playlist: PlaylistRow; tracks: TrackRow[] }
+  }
+  /** Id lagu yang bisa diputar (status ≠ missing), urut posisi. */
+  'playlist:ids': { req: { playlistId: number }; res: number[] }
+  /** Nama dirapikan; bentrok (tanpa beda huruf besar/kecil) → INVALID_INPUT. */
+  'playlist:create': { req: { name: string; trackIds?: number[] }; res: PlaylistRow }
+  'playlist:rename': { req: { playlistId: number; name: string }; res: PlaylistRow }
+  'playlist:delete': { req: { playlistId: number }; res: void }
+  /** Salinan bernama "Nama (salinan)", "Nama (salinan 2)", dst. */
+  'playlist:duplicate': { req: { playlistId: number }; res: PlaylistRow }
+  /** Ditambahkan di akhir; yang sudah ada / dobel / tak dikenal dilewati. */
+  'playlist:addTracks': {
+    req: { playlistId: number; trackIds: number[] }
+    res: { added: number; skipped: number }
+  }
+  /** Id yang tidak ada di playlist diabaikan. */
+  'playlist:removeTracks': { req: { playlistId: number; trackIds: number[] }; res: void }
+  /** Urutan lengkap; harus berisi himpunan lagu yang sama persis dengan isi playlist. */
+  'playlist:reorder': { req: { playlistId: number; trackIds: number[] }; res: void }
+
   /** Bawaan 'system' (ikut Windows). */
   'settings:getTheme': { req: void; res: ThemePref }
   /** Disimpan dan langsung diterapkan ke semua jendela. */
@@ -87,6 +113,8 @@ export interface EventContract {
   'library:changed': { added: number[]; updated: number[]; missing: number[]; removed: number[] }
   /** Thumbnail cover selesai dibuat/dihapus untuk album-album ini. */
   'library:coversChanged': { albumIds: number[] }
+  /** Playlist dibuat, diganti nama, isinya berubah, atau dihapus (deleted: true). */
+  'playlist:changed': { playlistId: number; deleted?: true }
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -122,6 +150,16 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'queue:load': true,
   'queue:save': true,
   'lyrics:get': true,
+  'playlist:list': true,
+  'playlist:get': true,
+  'playlist:ids': true,
+  'playlist:create': true,
+  'playlist:rename': true,
+  'playlist:delete': true,
+  'playlist:duplicate': true,
+  'playlist:addTracks': true,
+  'playlist:removeTracks': true,
+  'playlist:reorder': true,
   'settings:getTheme': true,
   'settings:setTheme': true
 }
@@ -129,7 +167,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
 const EVENT_CHANNELS: Record<EventChannel, true> = {
   'library:scanProgress': true,
   'library:changed': true,
-  'library:coversChanged': true
+  'library:coversChanged': true,
+  'playlist:changed': true
 }
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key)

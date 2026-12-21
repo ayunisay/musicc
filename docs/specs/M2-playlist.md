@@ -1,6 +1,6 @@
 # M2 — Playlist kustom — rencana
 
-**Status: RENCANA (2026-12-21).** Belum ada kode. Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
+**Status: BERJALAN.** 2.1 selesai (`5501e3b`), 2.2 selesai (2026-12-21). Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
 
 ## Keputusan pengguna (2026-12-21)
 
@@ -16,7 +16,7 @@
 Nomor 1, 2, 4, 6 dipilih pengguna; nomor 3 dan 5 memakai usulan bawaan (bisa diubah).
 
 1. **Folder pustaka dihapus** → lagunya terhapus dari DB dan ikut hilang dari playlist (cascade). Sebelum menghapus, tampilkan peringatan "N lagu dari folder ini ada di M playlist".
-2. **Nama playlist unik** (tanpa beda huruf besar/kecil, lewat `normalize()`). Nama bentrok saat duplikasi/impor → "Nama (2)".
+2. **Nama playlist unik** (tanpa beda huruf besar/kecil dan spasi berlebih, lewat `playlistNameKey()`: NFKC + lowercase. Sengaja bukan `normalize()`, yang membuang tanda baca sehingga "Rock!" dan "Rock?" bentrok, dan nama dari simbol saja jadi kosong). Nama bentrok saat duplikasi/impor → "Nama (2)".
 3. **Urutan playlist di sidebar**: urut nama.
 4. **"Tambah ke Playlist"**: menu klik kanan di baris lagu (view Lagu, detail Album/Artis/Playlist) dengan submenu daftar playlist + "Playlist baru…", sekalian "Putar" dan "Buka di Explorer". Ditambah tombol "Tambah ke playlist" di header detail Album/Artis.
 5. **Tautkan ulang file hilang**: lagu yang dipindah/di-rename di dalam pustaka sudah tersambung otomatis lewat fingerprint (0.4). Penggantian manual ("Ganti dengan lagu lain…") ditunda sampai M1, karena butuh pencarian untuk memilih pengganti. Di 2.4 cukup tanda "file hilang" + tombol hapus dari playlist.
@@ -67,6 +67,16 @@ CREATE INDEX idx_playlist_tracks_track ON playlist_tracks(track_id);
 | reorder      | Terima urutan lengkap `trackIds`; harus berisi himpunan yang sama persis dengan isi playlist, kalau tidak → `INVALID_INPUT`. Posisi ditulis ulang sekaligus |
 
 **DoD:** semua operasi atomik dan teruji, termasuk kasus gagal di tengah (tidak ada perubahan setengah jadi) dan posisi selalu 0..n-1.
+
+- [x] Semua operasi teruji di `tests/playlists.test.ts` (26 tes). Gagal di tengah disimulasikan dengan TEMP TRIGGER yang `RAISE(ABORT)` untuk lagu tertentu; isi dan `updated_at` terbukti utuh.
+- [x] Posisi 0..n-1 dicek di setiap tes lewat helper `order()`.
+- [x] Batas 20.000 lagu: tambah yang melebihi batas ditolak utuh.
+
+Catatan implementasi:
+
+- Cascade karena folder pustaka dihapus juga meninggalkan posisi bolong, jadi `removeFolder` merapatkan posisi playlist yang terdampak dalam transaksi yang sama, lalu mengembalikan `changedPlaylistIds` supaya handler mengirim `playlist:changed`. Itu satu-satunya jalur lagu terhapus permanen (✅ `library.ts`).
+- `updated_at` tidak berubah kalau addTracks/removeTracks tidak mengubah apa pun. Event `playlist:changed` dikirim untuk create, rename, delete (`deleted: true`), duplicate, dan perubahan isi.
+- Create atau rename dengan nama bentrok → `INVALID_INPUT`; akhiran otomatis "(2)" hanya untuk duplikasi/impor.
 
 ## 2.3 Integrasi antrean
 

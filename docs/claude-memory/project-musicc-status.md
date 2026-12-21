@@ -26,6 +26,8 @@ On 2026-12-21 the 0.7 DoD was checked off in `docs/specs/M0-0.7-ui.md` (with mea
 Still open:
 - M2 (playlists) comes next, chosen on 2026-12-21. The plan and decisions are in `docs/specs/M2-playlist.md`: one track at most once per playlist (enforced by PK), unique playlist names, right-click menu for "add to playlist", manual queue edits break the playlist link, removing a library folder warns before tracks leave playlists. Order: 2.1 → 2.2 → 2.3 → 2.4 → 2.6; 2.5 waits for M1; 2.7 sync is deferred. The user asked about Firebase / Google-account sync: song files stay local, and only playlist sync via Google Drive appDataFolder, a chosen folder, or Firebase is an option for 2.7 later.
 
-**How to apply:** when the user says "lanjut", start M2 at 2.1 (migration v2) following the spec. After every code change, rebuild for the shortcut.
+Progress: 2.1 (migration v2, `5501e3b`) and 2.2 (CRUD service `src/main/services/playlists.ts`, `playlist:*` IPC, `tests/playlists.test.ts`; 200 tests) done on 2026-12-21. Name uniqueness uses `playlistNameKey()` (NFKC + lowercase), not `normalize()`. `removeFolder` compacts affected playlists and returns `changedPlaylistIds`.
+
+**How to apply:** when the user says "lanjut", continue M2 with 2.3 (`syncWithSource` in `shared/queue.ts` + renderer handling of `playlist:changed`) following the spec. After every code change, rebuild for the shortcut.
 
 Decisions for 0.7: theme follows the system by default with a manual override, sidebar + content layout, small cover thumbnails. Cross-device support is limited to options A and B, done through playlist export/import keyed by fingerprint (2.6/2.7).

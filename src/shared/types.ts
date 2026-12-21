@@ -51,6 +51,21 @@ export interface AlbumRow {
   coverKey: string | null
 }
 
+/** Playlist buatan pengguna (M2). Jumlah & durasi mencakup lagu yang filenya hilang. */
+export interface PlaylistRow {
+  id: number
+  name: string
+  trackCount: number
+  durationMs: number
+  createdAt: number
+  updatedAt: number
+}
+
+/** Batas jumlah lagu per playlist (sama dengan MAX_QUEUE_ITEMS). */
+export const MAX_PLAYLIST_TRACKS = 20_000
+/** Batas panjang nama playlist (karakter, setelah dirapikan). */
+export const MAX_PLAYLIST_NAME = 200
+
 export const ALBUM_SORTS = ['title', 'artist', 'year'] as const
 export type AlbumSort = (typeof ALBUM_SORTS)[number]
 

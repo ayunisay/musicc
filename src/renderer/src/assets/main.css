@@ -13,6 +13,7 @@
   --accent: #2f6fec;
   --accent-fg: #ffffff;
   --danger: #c0392b;
+  --danger-strong: #c0392b; /* latar tombol hapus (teks putih) */
   --placeholder: linear-gradient(135deg, #dcdce4, #c9c9d4);
   --shadow: 0 8px 28px rgb(0 0 0 / 14%);
   --np-height: 84px;
@@ -39,6 +40,7 @@
     --accent: #6c9bff;
     --accent-fg: #0b0b0f;
     --danger: #ff6b5e;
+    --danger-strong: #d23f35;
     --placeholder: linear-gradient(135deg, #2c2c36, #23232b);
     --shadow: 0 8px 28px rgb(0 0 0 / 50%);
   }
@@ -330,10 +332,6 @@ input[type='range'] {
   --cols: 48px minmax(0, 2.2fr) minmax(0, 1.4fr) 64px 36px;
 }
 
-.track-table.with-album {
-  --cols: 56px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 64px 36px;
-}
-
 .view-tracks {
   display: flex;
   flex-direction: column;
@@ -450,13 +448,11 @@ input[type='range'] {
 }
 
 .c-artist,
-.c-album,
 .c-dur {
   color: var(--fg-muted);
 }
 
-.track-row.active .c-artist,
-.track-row.active .c-album {
+.track-row.active .c-artist {
   color: inherit;
 }
 
@@ -491,51 +487,7 @@ input[type='range'] {
   background: var(--bg-hover);
 }
 
-/* ---------- album & artis ---------- */
-
-.album-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 18px 14px;
-}
-
-.album-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-  padding: 8px;
-  border: none;
-  background: transparent;
-  text-align: left;
-  border-radius: 8px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 230px;
-}
-
-.album-card .cover {
-  width: 100% !important;
-  height: auto !important;
-  aspect-ratio: 1;
-  margin-bottom: 6px;
-}
-
-.album-title,
-.album-sub {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.album-title {
-  font-weight: 600;
-}
-
-.album-sub {
-  font-size: 0.85rem;
-}
+/* ---------- detail artis & playlist ---------- */
 
 .detail-head {
   display: flex;
@@ -765,9 +717,7 @@ input[type='range'] {
 }
 
 .np-cover {
-  border: none;
-  padding: 0;
-  background: none;
+  flex: none;
   border-radius: 6px;
 }
 
@@ -879,4 +829,340 @@ svg.lucide {
 .num svg {
   color: var(--accent);
   vertical-align: middle;
+}
+
+/* ---------- playlist (M2 tahap 2.4) ---------- */
+
+.nav-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 22px 0 4px;
+}
+
+.nav-heading-row .nav-heading {
+  margin: 0 10px;
+}
+
+.nav-heading-row button {
+  color: var(--fg-muted);
+  padding: 3px 6px;
+}
+
+.nav-playlists .nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-table.with-handle {
+  --cols: 14px 44px minmax(0, 2.2fr) minmax(0, 1.4fr) 64px 36px;
+}
+
+.track-row > .c-handle {
+  overflow: visible;
+}
+
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: var(--row-height);
+  margin-left: -6px;
+  color: var(--fg-muted);
+  cursor: grab;
+  visibility: hidden;
+  touch-action: none;
+}
+
+.track-row:hover .drag-handle,
+.track-row:focus-within .drag-handle,
+.track-row.dragging .drag-handle {
+  visibility: visible;
+}
+
+.is-dragging,
+.is-dragging .drag-handle {
+  cursor: grabbing;
+}
+
+.is-dragging .track-row:hover:not(.dragging) {
+  background: transparent;
+}
+
+.track-row.dragging {
+  opacity: 0.45;
+}
+
+.drop-line {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.playlist-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  flex: none;
+}
+
+/* ---------- menu konteks ---------- */
+
+.menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 200px;
+  max-width: 320px;
+  max-height: min(420px, calc(100vh - 8px));
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible,
+.menu-item.open {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.menu-icon {
+  display: flex;
+  width: 16px;
+  color: var(--fg-muted);
+}
+
+.menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-sep {
+  margin: 4px 6px;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------- dialog & toast ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(10 10 14 / 45%);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.14s ease-out;
+}
+
+.modal {
+  width: min(420px, 100%);
+  padding: 24px 24px 20px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow:
+    0 24px 60px rgb(0 0 0 / 28%),
+    0 2px 8px rgb(0 0 0 / 12%);
+  animation: pop-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.modal-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+}
+
+.modal-icon.accent {
+  color: var(--accent);
+  background: var(--bg-active);
+}
+
+.modal-icon.danger {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.modal h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.modal-text {
+  margin: 0;
+  color: var(--fg-muted);
+  line-height: 1.5;
+}
+
+.modal-detail {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.modal-warning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.modal-warning svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.modal-input {
+  width: 100%;
+  margin-top: 6px;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+
+.modal-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.modal-input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.modal-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.modal-actions button {
+  min-width: 92px;
+  padding: 7px 16px;
+  border-radius: 8px;
+}
+
+button.danger {
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-strong);
+  filter: brightness(1.08);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal,
+  .toast {
+    animation: none;
+  }
+}
+
+.toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--np-height) + 16px);
+  transform: translateX(-50%);
+  z-index: 35;
+  pointer-events: none;
+}
+
+.toast {
+  animation: toast-in 0.18s ease-out;
+  max-width: min(520px, 90vw);
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+}
+
+.toast.error {
+  background: var(--danger);
+  color: #fff;
 }

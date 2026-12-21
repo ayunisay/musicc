@@ -1,15 +1,16 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { engine } from './audio/engine'
+import { ContextMenu } from './components/ContextMenu'
 import { NowPlaying } from './components/NowPlaying'
+import { Dialogs, ToastHost } from './components/Overlays'
 import { LyricsDrawer } from './components/LyricsDrawer'
 import { QueueDrawer } from './components/QueueDrawer'
 import { Sidebar } from './components/Sidebar'
 import { back, useView, type View } from './nav'
-import { AlbumsView } from './views/AlbumsView'
-import { AlbumView } from './views/AlbumView'
 import { ArtistsView } from './views/ArtistsView'
 import { ArtistView } from './views/ArtistView'
+import { PlaylistView } from './views/PlaylistView'
 import { SettingsView } from './views/SettingsView'
 import { TracksView } from './views/TracksView'
 
@@ -17,14 +18,12 @@ function renderView(v: View): React.JSX.Element {
   switch (v.name) {
     case 'tracks':
       return <TracksView />
-    case 'albums':
-      return <AlbumsView />
-    case 'album':
-      return <AlbumView key={v.id} id={v.id} />
     case 'artists':
       return <ArtistsView />
     case 'artist':
       return <ArtistView key={v.id} id={v.id} />
+    case 'playlist':
+      return <PlaylistView key={v.id} id={v.id} />
     case 'settings':
       return <SettingsView />
   }
@@ -77,6 +76,9 @@ function App(): React.JSX.Element {
       <QueueDrawer />
       <LyricsDrawer />
       <NowPlaying />
+      <ToastHost />
+      <ContextMenu />
+      <Dialogs />
     </div>
   )
 }

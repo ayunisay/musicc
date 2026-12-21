@@ -20,4 +20,10 @@ Run the script from the project root (copy it in as `*.tmp.mts`, delete it after
 
 For the theme check, use CDP `Emulation.setEmulatedMedia` with the `prefers-color-scheme` feature.
 
+Pitfalls found in the M2 2.4 run (2026-12-21):
+
+- For real clicks, drags and keys use `Input.dispatchMouseEvent` / `Input.dispatchKeyEvent` / `Input.insertText`. Right button needs `buttons: 2` on press. Enter needs `type: 'keyDown'` with `text: '\r'`, or forms don't submit. `modifiers: 1` = Alt.
+- `returnByValue` can't return a DOM element (the value comes back empty), so wait on `!!document.querySelector(...)`.
+- Accept or dismiss `confirm()` through `Page.javascriptDialogOpening` + `Page.handleJavaScriptDialog`.
+
 Used by [[project-musicc-status]].

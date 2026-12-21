@@ -1,18 +1,25 @@
-import { AudioLines, Play } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { AudioLines, Play, X } from 'lucide-react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import type { TrackRow } from '../../../shared/types'
 import { player } from '../audio/player'
 import { formatTime } from '../format'
 import { navigate } from '../nav'
+import { openTrackMenu } from '../trackMenu'
 
 interface Props {
   track: TrackRow
   /** Angka di kolom pertama (nomor urut atau nomor track). */
   number: number | null
   active: boolean
-  showAlbum: boolean
   onPlay: () => void
   style?: CSSProperties
+  /** View playlist: tombol "hapus dari playlist" menggantikan "+ antrean". */
+  onRemove?: () => void
+  /** Sel pertama tambahan (pegangan drag di view playlist). */
+  handle?: ReactNode
+  /** Dipanggil sebelum penanganan Enter bawaan (mis. Alt+↑/↓ untuk memindah). */
+  onRowKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void
+  className?: string
 }
 
 /** Satu baris lagu. Klik ganda / Enter = putar. Dipakai tabel virtual & daftar detail. */
@@ -20,12 +27,17 @@ export function TrackRowItem({
   track: t,
   number,
   active,
-  showAlbum,
   onPlay,
-  style
+  style,
+  onRemove,
+  handle,
+  onRowKeyDown,
+  className
 }: Props): React.JSX.Element {
   const playable = t.status !== 'missing'
-  const cls = ['track-row', active && 'active', t.status !== 'ok' && t.status].filter(Boolean)
+  const cls = ['track-row', active && 'active', t.status !== 'ok' && t.status, className].filter(
+    Boolean
+  )
   return (
     <div
       className={cls.join(' ')}
@@ -36,9 +48,22 @@ export function TrackRowItem({
       aria-disabled={!playable}
       onDoubleClick={() => playable && onPlay()}
       onKeyDown={(e) => {
+        onRowKeyDown?.(e)
+        if (e.defaultPrevented) return
         if (e.key === 'Enter' && playable) onPlay()
+        else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+          e.preventDefault()
+          const r = e.currentTarget.getBoundingClientRect()
+          openTrackMenu(r.left + 40, r.bottom, t, { onPlay, onRemove })
+        }
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.currentTarget.focus()
+        openTrackMenu(e.clientX, e.clientY, t, { onPlay, onRemove })
       }}
     >
+      {handle !== undefined && <span className="c-handle">{handle}</span>}
       <span className="c-num">
         <button
           className="row-play"
@@ -67,31 +92,30 @@ export function TrackRowItem({
           {t.artistName}
         </button>
       </span>
-      {showAlbum && (
-        <span className="c-album">
-          {t.albumId !== null && (
-            <button
-              className="link"
-              tabIndex={-1}
-              onClick={() => navigate({ name: 'album', id: t.albumId! })}
-            >
-              {t.albumTitle}
-            </button>
-          )}
-        </span>
-      )}
       <span className="c-dur">{t.durationMs !== null ? formatTime(t.durationMs / 1000) : ''}</span>
       <span className="c-act">
-        <button
-          className="icon"
-          onClick={() => player.enqueue([t], 'end')}
-          disabled={!playable}
-          aria-label={`Tambahkan ${t.title} ke antrean`}
-          title="Tambahkan ke antrean"
-          tabIndex={-1}
-        >
-          +
-        </button>
+        {onRemove ? (
+          <button
+            className="icon"
+            onClick={onRemove}
+            aria-label={`Hapus ${t.title} dari playlist`}
+            title="Hapus dari playlist"
+            tabIndex={-1}
+          >
+            <X size={14} aria-hidden />
+          </button>
+        ) : (
+          <button
+            className="icon"
+            onClick={() => player.enqueue([t], 'end')}
+            disabled={!playable}
+            aria-label={`Tambahkan ${t.title} ke antrean`}
+            title="Tambahkan ke antrean"
+            tabIndex={-1}
+          >
+            +
+          </button>
+        )}
       </span>
     </div>
   )

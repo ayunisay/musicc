@@ -24,11 +24,11 @@ export interface TrackRow {
   durationMs: number | null
   fileName: string
   status: TrackStatus
-  /** coverKey album lagu ini (lihat AlbumRow.coverKey). */
+  /** Nama file thumbnail cover album lagu ini (juga cache-buster URL); null = tanpa cover. */
   coverKey: string | null
 }
 
-export const TRACK_SORTS = ['title', 'artist', 'album', 'addedAt', 'duration'] as const
+export const TRACK_SORTS = ['title', 'artist', 'addedAt', 'duration'] as const
 export type TrackSort = (typeof TRACK_SORTS)[number]
 
 export interface TrackListQuery {
@@ -37,18 +37,6 @@ export interface TrackListQuery {
   sort: TrackSort
   dir: 'asc' | 'desc'
   status?: TrackStatus // default: semua
-}
-
-export interface AlbumRow {
-  id: number
-  title: string
-  artistId: number // album artist
-  artistName: string
-  year: number | null
-  trackCount: number
-  durationMs: number
-  /** Nama file thumbnail (juga dipakai sebagai cache-buster URL); null = tanpa cover. */
-  coverKey: string | null
 }
 
 /** Playlist buatan pengguna (M2). Jumlah & durasi mencakup lagu yang filenya hilang. */
@@ -66,14 +54,10 @@ export const MAX_PLAYLIST_TRACKS = 20_000
 /** Batas panjang nama playlist (karakter, setelah dirapikan). */
 export const MAX_PLAYLIST_NAME = 200
 
-export const ALBUM_SORTS = ['title', 'artist', 'year'] as const
-export type AlbumSort = (typeof ALBUM_SORTS)[number]
-
 export interface ArtistRow {
   id: number
   name: string
   trackCount: number
-  albumCount: number
   /** Cover salah satu albumnya, untuk avatar di daftar artis. */
   coverAlbumId: number | null
   coverKey: string | null

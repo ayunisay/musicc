@@ -1,6 +1,6 @@
 # M2 — Playlist kustom — rencana
 
-**Status: BERJALAN.** 2.1 selesai (`5501e3b`), 2.2 selesai (2026-12-21). Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
+**Status: BERJALAN.** 2.1 selesai (`5501e3b`), 2.2 selesai (`c707936`), 2.4 selesai (2026-12-21, dikerjakan sebelum 2.3 atas permintaan pengguna supaya bisa langsung dicoba). Urutan kerja: 2.1 → 2.2 → 2.3 → 2.4 → 2.6. Tahap 2.5 menunggu M1, tahap 2.7 ditunda.
 
 ## Keputusan pengguna (2026-12-21)
 
@@ -102,6 +102,20 @@ Karena lagu unik per playlist, item antrean bisa dicocokkan ke playlist cukup le
 - **Hapus folder pustaka**: peringatan (keputusan 1).
 
 **DoD:** urutan tersimpan setelah restart; uji jalan lewat CDP: buat playlist, tambah lagu, drag ubah urutan, restart, urutan sama; putar playlist lalu ubah isinya, dan lagu aktif tidak terputus.
+
+- [x] Uji jalan CDP 2026-12-21 (40 lagu dummy, user data terpisah, mouse/keyboard asli lewat `Input.dispatch*`): 23/23 langkah lolos. Isinya: buat playlist dari sidebar, nama bentrok → pesan di dialog, klik kanan → submenu → 5 lagu masuk berurutan, menu lewat keyboard, lagu dobel → toast "sudah ada", tombol album, drag pegangan (garis tujuan tampil, lagu pindah ke slot yang benar), Alt+↓ (fokus ikut), **restart → urutan sama**, **putar lalu hapus/tambah/ubah urutan → lagu aktif tetap jalan** dan tampilan ikut berubah, tombol X, ganti nama/duplikat/hapus lewat menu ⋯, peringatan hapus folder menyebut playlist.
+- Uji ini menemukan satu bug yang sudah diperbaiki: menu belum bisa difokus saat masih `visibility: hidden`, jadi navigasi keyboard di menu klik kanan tidak jalan.
+- Antrean belum ikut berubah saat playlist yang sedang diputar diedit; itu tahap 2.3.
+
+Catatan implementasi (beda dari rencana di atas):
+
+- **Drag-and-drop dibuat sendiri**, bukan `@dnd-kit`: pegangan memakai pointer event di `window` + perhitungan slot dari posisi Y (tinggi baris tetap 36 px), dengan gulir otomatis di tepi dan Esc untuk batal. Alasannya: daftar playlist virtual (bisa 20.000 lagu), dan cara ini tidak bergantung pada baris yang sedang dirender. Tidak ada dependensi baru. Keyboard: Alt+↑/↓ di baris.
+- **Nama diisi lewat dialog kecil**, bukan input langsung di sidebar. Electron tidak mendukung `window.prompt()`, dan dialog yang sama dipakai untuk "Playlist baru…" dari menu klik kanan dan untuk ganti nama.
+- Tombol "Tambah ke playlist" di halaman album ikut hilang bersama tampilan album (2026-12-21); di halaman artis tetap ada.
+- **Konfirmasi hapus memakai pop-up bergaya app** (`askConfirm()` di `dialog.ts`), bukan `window.confirm()` bawaan Windows, atas permintaan pengguna (2026-12-21). Dipakai untuk hapus playlist dan hapus folder pustaka. Fokus awal di "Batal", Esc/klik luar = batal, Tab tetap di dalam pop-up. Dicek lewat screenshot di tema terang dan gelap.
+- Channel IPC baru: `tracks:reveal` (Buka di Explorer; file tidak ada → NOT_FOUND) dan `library:folderPlaylistUsage` (angka untuk peringatan hapus folder).
+- Menu klik kanan berlaku di semua daftar lagu (Lagu, Album, Artis, Playlist), juga lewat tombol Menu / Shift+F10. Klik kanan playlist di sidebar → ganti nama / duplikat / hapus.
+- Perubahan tampil langsung (optimistik) lalu disimpan; kalau gagal, tampilan kembali ke data dari main dan muncul toast error.
 
 ## 2.5 Pencarian playlist
 

@@ -31,9 +31,7 @@ export function ArtistsView(): React.JSX.Element {
                 label={a.name}
               />
               <span className="artist-name">{a.name}</span>
-              <span className="muted">
-                {plural(a.albumCount, 'album')} · {plural(a.trackCount, 'lagu')}
-              </span>
+              <span className="muted">{plural(a.trackCount, 'lagu')}</span>
             </button>
           </li>
         ))}

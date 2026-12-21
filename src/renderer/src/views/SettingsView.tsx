@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { EventContract } from '../../../shared/ipc-contract'
 import type { LibraryFolder, ThemePref } from '../../../shared/types'
 import { plural } from '../format'
+import { askConfirm } from '../dialog'
 import { bumpLibraryVersion, useLibraryVersion } from '../library'
 import { useIpc } from '../useIpc'
 
@@ -81,12 +82,20 @@ export function SettingsView(): React.JSX.Element {
   }
 
   const onRemove = async (folder: LibraryFolder): Promise<void> => {
-    if (
-      !confirm(
-        `Hapus folder ini dari pustaka?\n${folder.path}\n\nLagu di dalamnya ikut hilang dari pustaka (file di disk tidak dihapus).`
-      )
-    )
-      return
+    const usage = await window.api.invoke('library:folderPlaylistUsage', { folderId: folder.id })
+    const ok = await askConfirm({
+      title: 'Hapus folder dari pustaka?',
+      message: 'Lagu di dalam folder ini ikut hilang dari pustaka. File di disk tidak dihapus.',
+      detail: folder.path,
+      warning:
+        usage.ok && usage.data.tracks > 0
+          ? `${plural(usage.data.tracks, 'lagu')} dari folder ini ada di ${plural(usage.data.playlists, 'playlist')} dan akan ikut hilang dari playlist tersebut.`
+          : undefined,
+      confirm: 'Hapus folder',
+      danger: true,
+      icon: 'folder'
+    })
+    if (!ok) return
     const r = await window.api.invoke('library:removeFolder', { folderId: folder.id })
     if (!r.ok) return setError(r.error.message)
     bumpLibraryVersion()

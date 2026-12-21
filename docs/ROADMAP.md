@@ -45,6 +45,8 @@ Paralel: setelah 0.2 selesai, **0.3, 0.4, 0.5** boleh dikerjakan bersamaan (0.4 
 
 Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, lirik (`.lrc`/`.txt`/tag + romanisasi dasar), ikon `lucide-react` + ikon app. Detail di `specs/M0-0.7-ui.md` bagian "Tambahan di luar lingkup".
 
+**Tampilan album dihapus (2026-12-21, keputusan pengguna):** pustaka pengguna berisi lagu tanpa tag album (hasil unduhan YouTube), jadi menu Album selalu kosong. Yang dihapus: menu & halaman Album, kolom/sortir Album, bagian Album di halaman artis, IPC `albums:*`. Tabel `albums` tetap ada karena cover lagu dan avatar artis memakainya. Akibatnya untuk M1: grup hasil pencarian "Album" (1.2) tidak dibuat kecuali diputuskan lain.
+
 ## Milestone 1 — Pencarian instan
 
 | #   | Tahap         | Hasil                                                                                                                           | DoD                                             |

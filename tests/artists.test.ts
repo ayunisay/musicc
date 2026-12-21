@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DB } from '../src/main/db/connection'
-import { getAlbum, getArtist, listAlbums, listArtists } from '../src/main/services/albums'
+import { getArtist, listArtists } from '../src/main/services/artists'
 import { addFolder } from '../src/main/services/library'
 import { listTrackIds, listTracks } from '../src/main/services/tracks'
 import { insertTrack, memoryDb } from './helpers'
@@ -66,71 +66,32 @@ function fixture() {
   return { db, ana, bima, va, alA, alB, alVa, a1, a2, aDisc2, b1, bVa, loose }
 }
 
-describe('albums service', () => {
-  it('listAlbums: hitungan, durasi, coverKey, dan sortir', () => {
-    const f = fixture()
-    const byTitle = listAlbums(f.db, { sort: 'title', dir: 'asc' })
-    expect(byTitle.map((a) => a.title)).toEqual(['Awan', 'Kompilasi', 'Zebra'])
-    const zebra = byTitle[2]
-    expect(zebra).toMatchObject({
-      id: f.alA,
-      artistName: 'Ana',
-      year: 2001,
-      trackCount: 3,
-      coverKey: '2-abcdef0123.jpg'
-    })
-    expect(zebra.durationMs).toBe(1000 + 2000 + 180_000)
-    // '' (sudah dicek, tanpa cover) dan NULL (belum dicek) sama-sama → null
-    expect(byTitle.map((a) => a.coverKey)).toEqual([null, null, '2-abcdef0123.jpg'])
-
-    expect(listAlbums(f.db, { sort: 'artist', dir: 'asc' }).map((a) => a.artistName)).toEqual([
-      'Ana',
-      'Bima',
-      'Various Artists'
-    ])
-    expect(listAlbums(f.db, { sort: 'year', dir: 'desc' })[0].year).toBe(2001)
-  })
-
-  it('getAlbum: lagu urut disc → track', () => {
-    const f = fixture()
-    const { album: a, tracks } = getAlbum(f.db, { albumId: f.alA })
-    expect(a.title).toBe('Zebra')
-    expect(tracks.map((t) => t.id)).toEqual([f.a1, f.a2, f.aDisc2])
-  })
-
-  it('validasi & NOT_FOUND', () => {
-    const f = fixture()
-    expect(() => listAlbums(f.db, { sort: 'x', dir: 'asc' })).toThrow(/sort/)
-    expect(() => getAlbum(f.db, { albumId: 999 })).toThrow(/tidak ditemukan/)
-    expect(() => getAlbum(f.db, { albumId: '1' })).toThrow(/albumId/)
-    expect(() => getArtist(f.db, { artistId: 999 })).toThrow(/tidak ditemukan/)
-  })
-})
-
 describe('artists service', () => {
   it('listArtists: hitungan, kompilasi ikut terhitung, Unknown Artist paling akhir', () => {
     const f = fixture()
     const list = listArtists(f.db)
-    expect(list.map((a) => a.name)).toEqual(['Ana', 'Bima', 'Various Artists', 'Unknown Artist'])
+    // Various Artists hanya album artist (tanpa lagu sendiri) → tidak muncul
+    expect(list.map((a) => a.name)).toEqual(['Ana', 'Bima', 'Unknown Artist'])
     const bima = list.find((a) => a.id === f.bima)!
     expect(bima.trackCount).toBe(2)
-    expect(bima.albumCount).toBe(2) // Awan + Kompilasi
     const ana = list.find((a) => a.id === f.ana)!
     expect(ana).toMatchObject({ coverAlbumId: f.alA, coverKey: '2-abcdef0123.jpg' })
     expect(bima.coverKey).toBeNull()
   })
 
-  it('artis tanpa lagu & album tidak muncul', () => {
+  it('artis tanpa lagu tidak muncul / tidak bisa dibuka', () => {
     const f = fixture()
     artist(f.db, 'Kosong')
     expect(listArtists(f.db).some((a) => a.name === 'Kosong')).toBe(false)
+    expect(() => getArtist(f.db, { artistId: f.va })).toThrow(/tidak ditemukan/)
+    expect(() => getArtist(f.db, { artistId: 999 })).toThrow(/tidak ditemukan/)
+    expect(() => getArtist(f.db, { artistId: '1' })).toThrow(/artistId/)
   })
 
-  it('getArtist: album milik + kompilasi, lagu urut album', () => {
+  it('getArtist: lagu urut album', () => {
     const f = fixture()
     const r = getArtist(f.db, { artistId: f.bima })
     expect(r.artist.name).toBe('Bima')
-    expect(r.albums.map((a) => a.title)).toEqual(['Awan', 'Kompilasi']) // tahun dulu, NULL terakhir
     expect(r.tracks.map((t) => t.id)).toEqual([f.b1, f.bVa])
   })
 })
@@ -144,7 +105,7 @@ describe('tracks:ids', () => {
 
   it('urutannya sama dengan tracks:list', () => {
     const f = fixture()
-    for (const sort of ['title', 'artist', 'album', 'addedAt', 'duration'] as const) {
+    for (const sort of ['title', 'artist', 'addedAt', 'duration'] as const) {
       for (const dir of ['asc', 'desc'] as const) {
         const list = listTracks(f.db, { offset: 0, limit: 500, sort, dir }).items.map((t) => t.id)
         expect(listTrackIds(f.db, { sort, dir })).toEqual(list)

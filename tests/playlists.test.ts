@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { DB } from '../src/main/db/connection'
 import { AppError } from '../src/main/errors'
-import { addFolder, removeFolder } from '../src/main/services/library'
+import { addFolder, folderPlaylistUsage, removeFolder } from '../src/main/services/library'
+import { getTrackPath } from '../src/main/services/tracks'
 import {
   addPlaylistTracks,
   createPlaylist,
@@ -347,5 +348,26 @@ describe('playlist: folder pustaka dihapus', () => {
     expect(order(db, onlyA.id)).toEqual([])
     expect(updatedAt(db, mixed.id)).toBe(T1)
     expect(updatedAt(db, onlyB.id)).toBe(T0)
+  })
+})
+
+describe('peringatan hapus folder & path lagu', () => {
+  it('folderPlaylistUsage menghitung lagu unik dan playlist', () => {
+    const db = memoryDb()
+    const a = addFolder(db, 'C:/a', 1)
+    const b = addFolder(db, 'C:/b', 1)
+    const [a1, a2, b1] = [insertTrack(db, a.id), insertTrack(db, a.id), insertTrack(db, b.id)]
+    createPlaylist(db, { name: 'P1', trackIds: [a1, a2, b1] })
+    createPlaylist(db, { name: 'P2', trackIds: [a1] })
+    createPlaylist(db, { name: 'P3', trackIds: [b1] })
+    expect(folderPlaylistUsage(db, { folderId: a.id })).toEqual({ tracks: 2, playlists: 2 })
+    expect(folderPlaylistUsage(db, { folderId: 99 })).toEqual({ tracks: 0, playlists: 0 })
+    expectCode(() => folderPlaylistUsage(db, { folderId: 0 }), 'INVALID_INPUT')
+  })
+
+  it('getTrackPath', () => {
+    const { db, t } = fixture()
+    expect(getTrackPath(db, { trackId: t[0] })).toMatch(/^C:\/music\/track-\d+\.mp3$/)
+    expectCode(() => getTrackPath(db, { trackId: 999 }), 'NOT_FOUND')
   })
 })

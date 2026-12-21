@@ -1,14 +1,15 @@
-import { app, BrowserWindow, dialog, nativeTheme } from 'electron'
+import { existsSync } from 'fs'
+import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron'
 import type { DB } from '../db/connection'
 import { AppError } from '../errors'
 import type { LibraryScanner } from '../scanner/manager'
-import { addFolder, listFolders, removeFolder } from '../services/library'
+import { addFolder, folderPlaylistUsage, listFolders, removeFolder } from '../services/library'
 import { loadQueue, saveQueue } from '../services/queue'
 import { getTheme, setTheme } from '../services/theme'
 import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
-import { getAlbum, getArtist, listAlbums, listArtists } from '../services/albums'
-import { getTracks, listTrackIds, listTracks } from '../services/tracks'
+import { getArtist, listArtists } from '../services/artists'
+import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
 import {
   addPlaylistTracks,
   createPlaylist,
@@ -58,6 +59,8 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
     for (const playlistId of changedPlaylistIds) broadcast('playlist:changed', { playlistId })
   })
 
+  handle('library:folderPlaylistUsage', (req) => folderPlaylistUsage(db, req))
+
   handle('library:rescan', (req) => {
     const raw = requireRecord(req, 'req').folderId
     if (raw !== undefined) {
@@ -74,9 +77,12 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('tracks:list', (req) => listTracks(db, req))
   handle('tracks:getMany', (req) => getTracks(db, req))
   handle('tracks:ids', (req) => listTrackIds(db, req))
+  handle('tracks:reveal', (req) => {
+    const path = getTrackPath(db, req)
+    if (!existsSync(path)) throw new AppError('NOT_FOUND', 'File lagu tidak ditemukan di disk')
+    shell.showItemInFolder(path)
+  })
 
-  handle('albums:list', (req) => listAlbums(db, req))
-  handle('albums:get', (req) => getAlbum(db, req))
   handle('artists:list', () => listArtists(db))
   handle('artists:get', (req) => getArtist(db, req))
 

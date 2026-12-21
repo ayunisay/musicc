@@ -44,21 +44,14 @@ export function NowPlaying(): React.JSX.Element {
       <div className="np-track">
         {track ? (
           <>
-            <button
-              className="np-cover"
-              onClick={() =>
-                track.albumId !== null && navigate({ name: 'album', id: track.albumId })
-              }
-              disabled={track.albumId === null}
-              aria-label="Buka album"
-            >
+            <div className="np-cover">
               <Cover
                 albumId={track.albumId}
                 coverKey={track.coverKey}
                 size={52}
                 label={track.albumTitle ?? ''}
               />
-            </button>
+            </div>
             <div className="np-text">
               <strong className="np-title" title={track.title}>
                 {track.title}

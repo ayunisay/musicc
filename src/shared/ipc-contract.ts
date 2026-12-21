@@ -1,13 +1,11 @@
 // Sumber kebenaran kontrak IPC. Ubah file ini dulu, baru implementasi.
 // Nama channel: 'domain:aksi'. Dipesan untuk milestone berikutnya (jangan dipakai untuk hal lain):
 //   'search:*' (M1), 'eq:*' (M3)
-// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'albums:*', 'artists:*' (0.7),
+// Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'artists:*' (0.7),
 //   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*', 'playlist:*' (M2)
 
 import type { QueueSnapshot } from './queue'
 import type {
-  AlbumRow,
-  AlbumSort,
   ArtistRow,
   LibraryFolder,
   Lyrics,
@@ -43,6 +41,11 @@ export interface InvokeContract {
   /** Main membuka dialog pilih folder; null = dibatalkan pengguna. */
   'library:addFolder': { req: void; res: LibraryFolder | null }
   'library:removeFolder': { req: { folderId: number }; res: void }
+  /** Berapa lagu dari folder ini ada di playlist (untuk peringatan sebelum folder dihapus). */
+  'library:folderPlaylistUsage': {
+    req: { folderId: number }
+    res: { tracks: number; playlists: number }
+  }
   /** Async; progres via event 'library:scanProgress'. Diimplementasi di tahap 0.4. */
   'library:rescan': { req: { folderId?: number }; res: void }
 
@@ -51,18 +54,13 @@ export interface InvokeContract {
   'tracks:getMany': { req: { ids: number[] }; res: TrackRow[] }
   /** Id lagu yang bisa diputar (status ≠ missing), urutan sama seperti tracks:list. Untuk "putar dari sini". */
   'tracks:ids': { req: { sort: TrackSort; dir: 'asc' | 'desc' }; res: number[] }
+  /** Buka Explorer dengan file lagu terpilih. File tidak ada → NOT_FOUND. */
+  'tracks:reveal': { req: { trackId: number }; res: void }
 
-  /** Semua album (tanpa paging; jumlah album jauh lebih kecil dari lagu). */
-  'albums:list': { req: { sort: AlbumSort; dir: 'asc' | 'desc' }; res: AlbumRow[] }
-  /** Lagu urut disc → track → judul. */
-  'albums:get': { req: { albumId: number }; res: { album: AlbumRow; tracks: TrackRow[] } }
-  /** Artis yang punya minimal satu lagu atau album, urut nama. */
+  /** Artis yang punya minimal satu lagu, urut nama. */
   'artists:list': { req: void; res: ArtistRow[] }
-  /** Album = album milik artis atau yang memuat lagunya. Lagu = lagu dengan artis ini. */
-  'artists:get': {
-    req: { artistId: number }
-    res: { artist: ArtistRow; albums: AlbumRow[]; tracks: TrackRow[] }
-  }
+  /** Lagu artis, dikelompokkan per album (tanpa album di akhir). */
+  'artists:get': { req: { artistId: number }; res: { artist: ArtistRow; tracks: TrackRow[] } }
 
   /** Antrean terakhir yang disimpan; null bila belum ada / rusak. */
   'queue:load': { req: void; res: QueueSnapshot | null }
@@ -139,12 +137,12 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'library:listFolders': true,
   'library:addFolder': true,
   'library:removeFolder': true,
+  'library:folderPlaylistUsage': true,
   'library:rescan': true,
   'tracks:list': true,
   'tracks:getMany': true,
   'tracks:ids': true,
-  'albums:list': true,
-  'albums:get': true,
+  'tracks:reveal': true,
   'artists:list': true,
   'artists:get': true,
   'queue:load': true,

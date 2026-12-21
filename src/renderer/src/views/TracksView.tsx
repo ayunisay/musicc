@@ -24,7 +24,6 @@ const COLUMNS: { sort: TrackSort | null; label: string; cls: string }[] = [
   { sort: null, label: '#', cls: 'c-num' },
   { sort: 'title', label: 'Judul', cls: 'c-title' },
   { sort: 'artist', label: 'Artis', cls: 'c-artist' },
-  { sort: 'album', label: 'Album', cls: 'c-album' },
   { sort: 'duration', label: 'Durasi', cls: 'c-dur' }
 ]
 
@@ -124,7 +123,6 @@ export function TracksView(): React.JSX.Element {
           track={t}
           number={i + 1}
           active={t.id === activeId}
-          showAlbum
           onPlay={() => void playFrom(t)}
           style={style}
         />
@@ -145,7 +143,7 @@ export function TracksView(): React.JSX.Element {
           Belum ada lagu. Tambahkan folder musik di <strong>Pengaturan</strong>.
         </p>
       ) : (
-        <div className="track-table with-album" role="table">
+        <div className="track-table" role="table">
           <div className="track-head" role="row">
             {COLUMNS.map((c) => (
               <span key={c.label} className={c.cls} role="columnheader">

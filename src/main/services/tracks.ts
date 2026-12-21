@@ -27,7 +27,6 @@ export const SELECT_TRACK_ROW = /* sql */ `
 const SORT_SQL: Record<TrackListQuery['sort'], string> = {
   title: 't.title COLLATE NOCASE',
   artist: 'ar.name_norm',
-  album: 'al.title_norm',
   addedAt: 't.added_at',
   duration: 't.duration_ms'
 }
@@ -95,4 +94,13 @@ export function listTrackIds(db: DB, input: unknown): number[] {
     )
     .pluck()
     .all() as number[]
+}
+
+/** Path file lagu untuk "Buka di Explorer". */
+export function getTrackPath(db: DB, input: unknown): string {
+  const trackId = requireInt(requireRecord(input, 'req').trackId, 'trackId', 1)
+  const path = db.prepare('SELECT path FROM tracks WHERE id = ?').pluck().get(trackId) as
+    string | undefined
+  if (path === undefined) throw new AppError('NOT_FOUND', `Lagu ${trackId} tidak ditemukan`)
+  return path
 }

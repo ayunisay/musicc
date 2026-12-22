@@ -1,6 +1,6 @@
 # Normalisasi volume (di luar roadmap) — rencana
 
-**Status: DIKERJAKAN — N1 dan N2 selesai (2026-12-22).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
+**Status: DIKERJAKAN — N1–N3 selesai (2026-12-22).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
 jadi kerasnya beda-beda antar lagu.
 
 ## Cara kerja
@@ -62,6 +62,17 @@ dilepas. Karena satu per satu, puncaknya cuma satu lagu.
 - Tes: migrasi v3 → v4, pending / save / gagal, reset saat file berubah, cascade hapus folder.
 
 ### N3 — Penganalisis di renderer (`audio/analyzer.ts` + worker)
+
+**Selesai 2026-12-22.** `src/renderer/src/audio/analyzer.ts` (logika, tanpa DOM, dites) + `src/renderer/src/loudness.ts` (sambungan IPC / fetch / `OfflineAudioContext.decodeAudioData`), dimulai dari `main.tsx`.
+
+Perubahan dari rencana:
+
+- **Tanpa Web Worker.** Pengukur N1 bisa bertahap, jadi audio hasil dekode diukur per potongan 1 detik di thread renderer dengan jeda ke event loop setiap ±12 ms kerja. Data tidak perlu disalin ke worker (hemat ±85 MB per lagu) dan CSP tidak perlu `worker-src`.
+- **CSP** di `src/renderer/index.html` ditambah `connect-src 'self' musicc-media:` supaya `fetch` file lagu diizinkan.
+- **Sample rate dekode:** 44,1 kHz; lagu > 10 menit 16 kHz (hemat memori); lagu > 30 menit tidak dianalisis (ditandai gagal). Karena itu `loudness:pending` kini juga mengembalikan `durationMs`.
+- **Gagal mengambil file** (`FetchFailed`) tidak ditandai gagal: dilewati di sesi ini, dicoba lagi saat app dibuka berikutnya. Gagal **dekode** ditandai gagal.
+
+Verifikasi: `tests/analyzer.test.ts` 10 tes; `npm run check` 259 tes hijau. Uji jalan di Electron hasil build (data terisolasi, 2026-12-22): WAV sinus −10 dBFS → −9,99 LUFS, −30 dBFS → −29,99 LUFS, satu MP3 hasil rip YouTube dari pustaka pengguna → −5,64 LUFS (puncak 1,0), semuanya tersimpan ±8,7 dtk setelah app dibuka (termasuk jeda awal 5 dtk), tanpa error CSP. File rusak berstatus `error` dan tidak dianalisis.
 
 - Antrean: ambil `loudness:pending`, proses satu per satu, simpan hasil; mulai lagi saat event
   scan selesai. Berhenti saat fitur dimatikan.

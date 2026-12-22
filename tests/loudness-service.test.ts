@@ -47,8 +47,8 @@ describe('layanan loudness', () => {
     const a = insertTrack(db, folder.id)
     const b = insertTrack(db, folder.id)
     expect(listPendingLoudness(db, { limit: 100 })).toEqual([
-      { id: a, fingerprint: fp(db, a) },
-      { id: b, fingerprint: fp(db, b) }
+      { id: a, fingerprint: fp(db, a), durationMs: 180_000 },
+      { id: b, fingerprint: fp(db, b), durationMs: 180_000 }
     ])
 
     expect(

@@ -16,7 +16,7 @@ export function listPendingLoudness(db: DB, input: unknown): LoudnessPending[] {
   const limit = requireInt(requireRecord(input, 'req').limit, 'limit', 1, MAX_PENDING)
   return db
     .prepare(
-      `SELECT id, fingerprint FROM tracks
+      `SELECT id, fingerprint, duration_ms AS durationMs FROM tracks
        WHERE status = 'ok' AND (loudness_ver IS NULL OR loudness_ver <> ?)
        ORDER BY id LIMIT ?`
     )

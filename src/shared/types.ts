@@ -96,6 +96,8 @@ export type UpdateStatus =
 export interface LoudnessPending {
   id: number
   fingerprint: string
+  /** Untuk memilih sample rate dekode / melewati lagu yang sangat panjang. */
+  durationMs: number | null
 }
 
 /** Hasil analisis satu lagu; null = belum / gagal dianalisis. */

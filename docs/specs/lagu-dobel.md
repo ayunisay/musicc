@@ -1,6 +1,6 @@
 # Deteksi lagu dobel (di luar roadmap)
 
-Status: selesai di kode (2026-12-22), belum dirilis.
+Status: DIRILIS di v1.0.6 (2026-12-22).
 
 Dipilih user dari daftar fitur kenyamanan (nomor 10). Saat dibuat, pustaka user (14 lagu) belum
 punya lagu dobel; fitur ini untuk lagu yang ditambahkan nanti.

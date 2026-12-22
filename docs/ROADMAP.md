@@ -53,7 +53,7 @@ Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, 
 
 **Ikon tray (2026-12-22, di luar roadmap, rilis 1.0.4):** ikon Musicc di dekat jam dengan menu Putar/Jeda, Berikutnya, Sebelumnya, Tampilkan, Keluar; tombol X menyembunyikan jendela ke tray (bisa diganti di Pengaturan → Jendela). Sekaligus memperbaiki bug lama: `app.quit()` saat jendela masih ada tidak menutup app. Tombol ⏮ ⏯ ⏭ di thumbnail taskbar menyusul di rilis 1.0.5. Rincian di `docs/specs/tray.md`.
 
-**Lagu dobel (2026-12-22, di luar roadmap):** deteksi salinan identik (fingerprint sama) dan rip lain (judul + artis sama, durasi selisih ≤ 3 dtk); menu "Lagu dobel" di sidebar hanya saat ada, toast saat lagu baru ternyata dobel, "Buang" ke Recycle Bin dengan playlist + ❤ dipindah ke salinan yang disimpan, "Bukan dobel" (migrasi v5). Rincian di `docs/specs/lagu-dobel.md`.
+**Lagu dobel (2026-12-22, di luar roadmap, rilis 1.0.6):** deteksi salinan identik (fingerprint sama) dan rip lain (judul + artis sama, durasi selisih ≤ 3 dtk); menu "Lagu dobel" di sidebar hanya saat ada, toast saat lagu baru ternyata dobel, "Buang" ke Recycle Bin dengan playlist + ❤ dipindah ke salinan yang disimpan, "Bukan dobel" (migrasi v5). Rincian di `docs/specs/lagu-dobel.md`.
 
 ## Milestone 1 — Pencarian instan
 

@@ -1,6 +1,6 @@
 # Normalisasi volume (di luar roadmap) — rencana
 
-**Status: DIKERJAKAN — N1–N3 selesai (2026-12-22).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
+**Status: DIKERJAKAN — N1–N4 selesai (2026-12-22); tinggal N5 (coba dengar + rilis 1.0.2).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
 jadi kerasnya beda-beda antar lagu.
 
 ## Cara kerja
@@ -80,6 +80,10 @@ Verifikasi: `tests/analyzer.test.ts` 10 tes; `npm run check` 259 tes hijau. Uji 
   salin), worker menjalankan N1.
 
 ### N4 — Engine, pemutar, Pengaturan
+
+**Selesai 2026-12-22.** Engine: GainNode `norm` (fade → norm → slot DSP), `setGainResolver()` dipanggil di dalam `load()` yang sudah berantrean (jadi klik beruntun tidak tertukar), `setTrackGain()` dihaluskan ±0,1 dtk; gain yang dipakai terlihat di atribut `data-gain` elemen `<audio data-musicc="engine">`. Renderer `loudness.ts`: cache gain per lagu (dibuang saat analisis lagu itu selesai, file berubah, atau sakelar diubah), lagu aktif langsung ikut saat analisisnya selesai atau sakelar diubah. Pengaturan → "Pemutaran": tombol "Normalisasi aktif" / "Mati" (gaya sama dengan pilihan tema) + status "N / M lagu dianalisis".
+
+Uji jalan CDP di app hasil build (data terisolasi, 2026-12-22), 8/8 lolos: sinus 440 Hz −10 dBFS (−10,68 LUFS) → gain 0,6823; −30 dBFS → 1,9953 (dibatasi +6 dB); MP3 rip YouTube −5,64 LUFS → 0,3821; status "Semua lagu sudah dianalisis"; Mati → gain 1 dan tersimpan; Aktif lagi → gain kembali. `npm run check` 259 tes hijau (engine tidak punya tes unit; dicakup uji jalan).
 
 - Engine: GainNode `norm` baru di antara `fade` dan slot DSP. Gain diatur saat lagu dimuat, di
   dalam fade supaya tidak ada lompatan volume.

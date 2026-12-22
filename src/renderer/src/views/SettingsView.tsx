@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { EventContract } from '../../../shared/ipc-contract'
-import type { LibraryFolder, ThemePref, UpdateStatus } from '../../../shared/types'
+import type { LibraryFolder, LoudnessStats, ThemePref, UpdateStatus } from '../../../shared/types'
 import { plural } from '../format'
 import { askConfirm } from '../dialog'
 import { bumpLibraryVersion, useLibraryVersion } from '../library'
 import { useIpc } from '../useIpc'
+import { loudnessAnalyzer, setNormalizeEnabled, useNormalizeEnabled } from '../loudness'
 import { checkForUpdates, installUpdate, useUpdateStatus } from '../updates'
 
 type ScanProgress = EventContract['library:scanProgress']
@@ -169,6 +170,9 @@ export function SettingsView(): React.JSX.Element {
           : 'Dipilih manual; pengaturan Windows diabaikan.'}
       </p>
 
+      <h2>Pemutaran</h2>
+      <NormalizeSection version={version} onError={setError} />
+
       <h2>Pembaruan</h2>
       <UpdateSection appVersion={appVersion} />
     </section>
@@ -220,5 +224,65 @@ function UpdateSection({ appVersion }: { appVersion: string | null }): React.JSX
         )
       )}
     </div>
+  )
+}
+
+function describeLoudness(s: LoudnessStats): string {
+  if (s.total === 0) return 'Belum ada lagu.'
+  if (s.done >= s.total) {
+    return s.failed > 0
+      ? `Semua lagu sudah dianalisis (${plural(s.failed, 'lagu')} tidak bisa dibaca, diputar dengan volume asli).`
+      : 'Semua lagu sudah dianalisis.'
+  }
+  return `${s.done} / ${s.total} lagu dianalisis. Lagu yang belum dianalisis diputar dengan volume asli.`
+}
+
+/** Sakelar normalisasi volume + kemajuan analisis (normalisasi volume N4). */
+function NormalizeSection({
+  version,
+  onError
+}: {
+  version: number
+  onError: (msg: string) => void
+}): React.JSX.Element {
+  const enabled = useNormalizeEnabled()
+  const [analyzed, setAnalyzed] = useState(0)
+  useEffect(() => loudnessAnalyzer.onAnalyzed(() => setAnalyzed((n) => n + 1)), [])
+  const stats = useIpc(() => window.api.invoke('loudness:stats'), 'loudness', version + analyzed)
+
+  const onToggle = (value: boolean): void => {
+    setNormalizeEnabled(value).catch((err: Error) => onError(err.message))
+  }
+
+  return (
+    <>
+      <div className="theme-choice" role="group" aria-label="Normalisasi volume">
+        {[
+          { value: true, label: 'Normalisasi aktif' },
+          { value: false, label: 'Mati' }
+        ].map((o) => (
+          <button
+            key={o.label}
+            className={enabled === o.value ? 'toggle on' : 'toggle'}
+            aria-pressed={enabled === o.value}
+            disabled={enabled === null}
+            onClick={() => onToggle(o.value)}
+            data-normalize={o.value ? 'on' : 'off'}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {enabled === false
+          ? 'Lagu diputar dengan volume aslinya.'
+          : 'Volume semua lagu disamakan, jadi tidak ada lagu yang tiba-tiba terlalu pelan atau keras. File lagu tidak diubah.'}
+      </p>
+      {enabled !== false && stats.data && (
+        <p className="muted small" data-loudness-stats>
+          {describeLoudness(stats.data)}
+        </p>
+      )}
+    </>
   )
 }

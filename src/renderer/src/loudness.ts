@@ -1,10 +1,14 @@
+import { normalizeGain } from '../../shared/loudness'
 import { trackUrl } from '../../shared/media'
 import { FetchFailed, LoudnessAnalyzer, START_DELAY_MS } from './audio/analyzer'
+import { engine } from './audio/engine'
+import { createStore, useStore } from './store'
 
 /**
- * Sambungan penganalisis loudness ke IPC, fetch, dan dekoder Chromium (normalisasi volume N3).
- * Mulai ±5 detik setelah app dibuka bila sakelar normalisasi aktif; jalan lagi saat ada lagu
- * baru / berubah dari pemindaian.
+ * Normalisasi volume di renderer (docs/specs/normalisasi-volume.md):
+ * - N3: penganalisis loudness disambung ke IPC, fetch, dan dekoder Chromium. Mulai ±5 detik setelah
+ *   app dibuka bila sakelar aktif; jalan lagi saat ada lagu baru / berubah dari pemindaian.
+ * - N4: gain per lagu untuk engine, sakelar di Pengaturan.
  */
 export const loudnessAnalyzer = new LoudnessAnalyzer({
   async pending(limit) {
@@ -44,8 +48,60 @@ export async function startLoudnessAnalyzer(): Promise<void> {
   if (started) return
   started = true
   window.api.on('library:changed', (c) => {
+    for (const id of c.updated) gainCache.delete(id) // file berubah → hasil lama sudah dibuang
     if (c.added.length > 0 || c.updated.length > 0) loudnessAnalyzer.kick()
   })
   const r = await window.api.invoke('settings:getNormalize')
-  loudnessAnalyzer.setEnabled(r.ok ? r.data : true, START_DELAY_MS)
+  const enabled = r.ok ? r.data : true
+  enabledStore.set(enabled)
+  // Lagu terakhir bisa sudah dimuat (player.restore) sebelum sakelar terbaca.
+  gainCache.clear()
+  void refreshCurrentGain()
+  loudnessAnalyzer.setEnabled(enabled, START_DELAY_MS)
+}
+
+// ---------- normalisasi saat memutar (N4) ----------
+
+const enabledStore = createStore<boolean | null>(null)
+/** Gain per lagu; dikosongkan saat hasil lagu berubah atau sakelar diubah. */
+const gainCache = new Map<number, number>()
+
+async function gainFor(trackId: number): Promise<number> {
+  if (enabledStore.get() === false) return 1
+  const cached = gainCache.get(trackId)
+  if (cached !== undefined) return cached
+  const r = await window.api.invoke('loudness:get', { trackId })
+  const g = r.ok ? normalizeGain(r.data.lufs, r.data.peak) : 1
+  gainCache.set(trackId, g)
+  return g
+}
+
+/** Terapkan ulang gain ke lagu yang sedang dimuat (dihaluskan). */
+async function refreshCurrentGain(): Promise<void> {
+  const id = engine.getSnapshot().trackId
+  if (id !== null) engine.setTrackGain(await gainFor(id))
+}
+
+engine.setGainResolver(gainFor)
+loudnessAnalyzer.onAnalyzed((id) => {
+  gainCache.delete(id)
+  if (id === engine.getSnapshot().trackId) void refreshCurrentGain()
+})
+
+/** null = belum dimuat dari pengaturan. */
+export function useNormalizeEnabled(): boolean | null {
+  return useStore(enabledStore)
+}
+
+export async function setNormalizeEnabled(enabled: boolean): Promise<void> {
+  const prev = enabledStore.get()
+  enabledStore.set(enabled)
+  gainCache.clear()
+  const r = await window.api.invoke('settings:setNormalize', { enabled })
+  if (!r.ok) {
+    enabledStore.set(prev)
+    throw new Error(r.error.message)
+  }
+  loudnessAnalyzer.setEnabled(enabled)
+  await refreshCurrentGain()
 }

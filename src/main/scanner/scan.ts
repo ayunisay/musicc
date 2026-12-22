@@ -211,7 +211,10 @@ async function applyWrites(
     file_size = @fileSize, file_mtime = @fileMtime, title = @title, artist_id = @artistId,
     album_id = @albumId, genre = @genre, track_no = @trackNo, disc_no = @discNo, year = @year,
     duration_ms = @durationMs, codec = @codec, sample_rate = @sampleRate, bitrate = @bitrate,
-    status = @status, missing_since = NULL, updated_at = @now`
+    status = @status, missing_since = NULL, updated_at = @now,
+    loudness_lufs = CASE WHEN fingerprint = @fingerprint THEN loudness_lufs END,
+    loudness_peak = CASE WHEN fingerprint = @fingerprint THEN loudness_peak END,
+    loudness_ver  = CASE WHEN fingerprint = @fingerprint THEN loudness_ver  END`
   const insert = db.prepare(
     `INSERT INTO tracks (fingerprint, folder_id, path, file_name, file_size, file_mtime, title,
        artist_id, album_id, genre, track_no, disc_no, year, duration_ms, codec, sample_rate,

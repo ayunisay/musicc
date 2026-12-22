@@ -26,6 +26,12 @@ export interface LoudnessResult {
   peak: number
 }
 
+/**
+ * Versi algoritma analisis. Naikkan bila cara mengukur berubah: lagu yang dianalisis dengan versi
+ * lama otomatis dianalisis ulang.
+ */
+export const LOUDNESS_VERSION = 1
+
 const BLOCK_SUBS = 4 // blok 400 ms = 4 sub-blok 100 ms
 const ABSOLUTE_GATE = -70
 const RELATIVE_GATE = -10

@@ -112,5 +112,17 @@ export const MIGRATIONS: readonly Migration[] = [
       );
       CREATE INDEX idx_favorites_added ON favorites(added_at);
     `
+  },
+  {
+    // Normalisasi volume (di luar roadmap) — docs/specs/normalisasi-volume.md
+    // loudness_ver NULL = belum dianalisis; ver terisi tapi lufs NULL = gagal / hening.
+    version: 4,
+    name: 'loudness',
+    up: /* sql */ `
+      ALTER TABLE tracks ADD COLUMN loudness_lufs REAL;
+      ALTER TABLE tracks ADD COLUMN loudness_peak REAL;
+      ALTER TABLE tracks ADD COLUMN loudness_ver  INTEGER;
+      CREATE INDEX idx_tracks_loudness_ver ON tracks(loudness_ver);
+    `
   }
 ]

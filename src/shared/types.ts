@@ -91,3 +91,23 @@ export type UpdateStatus =
   | { state: 'downloading'; version: string; percent: number }
   | { state: 'ready'; version: string }
   | { state: 'error'; message: string }
+
+/** Normalisasi volume: lagu yang perlu dianalisis (fingerprint dikirim balik saat menyimpan). */
+export interface LoudnessPending {
+  id: number
+  fingerprint: string
+}
+
+/** Hasil analisis satu lagu; null = belum / gagal dianalisis. */
+export interface LoudnessInfo {
+  lufs: number | null
+  peak: number | null
+}
+
+export interface LoudnessStats {
+  /** Lagu berstatus ok. */
+  total: number
+  /** Sudah dianalisis dengan versi algoritma sekarang (termasuk yang gagal). */
+  done: number
+  failed: number
+}

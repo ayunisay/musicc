@@ -1,6 +1,6 @@
 # Normalisasi volume (di luar roadmap) — rencana
 
-**Status: DIKERJAKAN — N1 selesai (2026-12-22).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
+**Status: DIKERJAKAN — N1 dan N2 selesai (2026-12-22).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
 jadi kerasnya beda-beda antar lagu.
 
 ## Cara kerja
@@ -50,6 +50,8 @@ dilepas. Karena satu per satu, puncaknya cuma satu lagu.
   dicek saat implementasi), hening, sinyal pendek, gating, batas gain.
 
 ### N2 — Database, scanner, IPC
+
+**Selesai 2026-12-22.** Migrasi v4 (+ indeks `loudness_ver`); `src/main/services/loudness.ts`; `LOUDNESS_VERSION` di `src/shared/loudness.ts`. Hasil cuma dibuang saat **fingerprint audio** berubah (`CASE WHEN fingerprint = @fingerprint` di UPDATE scanner), jadi edit tag atau pindah file tidak memicu analisis ulang. `loudness:pending` mengembalikan `{ id, fingerprint }`, dan `loudness:save` hanya menyimpan bila fingerprint masih sama (file berubah selama dianalisis → `saved: false`). Lagu `missing` / `error` tidak dianalisis. `tests/loudness-service.test.ts` 12 tes; `npm run check` 249 tes hijau.
 
 - Migrasi v4: `tracks.loudness_lufs REAL`, `tracks.loudness_peak REAL`,
   `tracks.loudness_ver INTEGER` (NULL = belum; `ver` diisi tapi `lufs` NULL = gagal).

@@ -10,6 +10,14 @@ import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
 import { getArtist, listArtists } from '../services/artists'
 import { listFavoriteIds, listFavorites, setFavorites } from '../services/favorites'
+import {
+  getLoudness,
+  getNormalize,
+  listPendingLoudness,
+  loudnessStats,
+  saveLoudness,
+  setNormalize
+} from '../services/loudness'
 import { checkForUpdates, getUpdateStatus, installUpdate } from '../updater'
 import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
 import {
@@ -138,6 +146,11 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
     return res
   })
 
+  handle('loudness:pending', (req) => listPendingLoudness(db, req))
+  handle('loudness:save', (req) => saveLoudness(db, req))
+  handle('loudness:get', (req) => getLoudness(db, req))
+  handle('loudness:stats', () => loudnessStats(db))
+
   handle('update:status', () => getUpdateStatus())
   handle('update:check', () => checkForUpdates())
   handle('update:install', () => installUpdate())
@@ -148,4 +161,6 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
     nativeTheme.themeSource = theme // prefers-color-scheme di renderer ikut berubah
     return theme
   })
+  handle('settings:getNormalize', () => getNormalize(db))
+  handle('settings:setNormalize', (req) => setNormalize(db, req))
 }

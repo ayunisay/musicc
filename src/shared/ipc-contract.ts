@@ -3,12 +3,16 @@
 //   'search:*' (M1), 'eq:*' (M3)
 // Dipakai: 'app:*', 'library:*', 'tracks:*', 'queue:*' (0.6), 'artists:*' (0.7),
 //   'settings:*' (tema, 0.7; pengaturan lain menyusul di M3), 'lyrics:*', 'playlist:*' (M2),
-//   'favorites:*' (favorit, di luar roadmap), 'update:*' (M4)
+//   'favorites:*' (favorit, di luar roadmap), 'update:*' (M4),
+//   'loudness:*' (normalisasi volume, di luar roadmap)
 
 import type { QueueSnapshot } from './queue'
 import type {
   ArtistRow,
   LibraryFolder,
+  LoudnessInfo,
+  LoudnessPending,
+  LoudnessStats,
   Lyrics,
   PlaylistRow,
   TrackListQuery,
@@ -103,6 +107,16 @@ export interface InvokeContract {
   /** Tandai / hapus tanda favorit. Id tak dikenal dilewati; mengembalikan jumlah yang berubah. */
   'favorites:set': { req: { trackIds: number[]; liked: boolean }; res: { changed: number } }
 
+  /** Lagu yang perlu dianalisis loudness-nya (maks 100 per panggilan). */
+  'loudness:pending': { req: { limit: number }; res: LoudnessPending[] }
+  /** Simpan hasil; lufs null = gagal / hening. saved false bila file berubah sementara itu. */
+  'loudness:save': {
+    req: { trackId: number; fingerprint: string; lufs: number | null; peak: number | null }
+    res: { saved: boolean }
+  }
+  'loudness:get': { req: { trackId: number }; res: LoudnessInfo }
+  'loudness:stats': { req: void; res: LoudnessStats }
+
   /** Status pembaruan otomatis saat ini. */
   'update:status': { req: void; res: UpdateStatus }
   /** Periksa pembaruan sekarang (unduh otomatis bila ada). */
@@ -114,6 +128,9 @@ export interface InvokeContract {
   'settings:getTheme': { req: void; res: ThemePref }
   /** Disimpan dan langsung diterapkan ke semua jendela. */
   'settings:setTheme': { req: { theme: ThemePref }; res: ThemePref }
+  /** Normalisasi volume; bawaan aktif. */
+  'settings:getNormalize': { req: void; res: boolean }
+  'settings:setNormalize': { req: { enabled: boolean }; res: boolean }
 }
 
 /** Event main → renderer (webContents.send ↔ ipcRenderer.on). */
@@ -180,11 +197,17 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'favorites:ids': true,
   'favorites:list': true,
   'favorites:set': true,
+  'loudness:pending': true,
+  'loudness:save': true,
+  'loudness:get': true,
+  'loudness:stats': true,
   'update:status': true,
   'update:check': true,
   'update:install': true,
   'settings:getTheme': true,
-  'settings:setTheme': true
+  'settings:setTheme': true,
+  'settings:getNormalize': true,
+  'settings:setNormalize': true
 }
 
 const EVENT_CHANNELS: Record<EventChannel, true> = {

@@ -50,7 +50,7 @@ sebelum tray (dicek dengan kode lama). Lewat tombol X tidak kena, karena jalurny
 - Screenshot otomatis gagal menangkap area tray; setelah update ke 1.0.4 user mengecek sendiri ikon,
   menu klik kanan, dan tombol X, dan semuanya jalan ("udah bisa aman").
 
-## Tombol thumbnail taskbar ⏮ ⏯ ⏭ (2026-12-22, belum dirilis)
+## Tombol thumbnail taskbar ⏮ ⏯ ⏭ (2026-12-22, rilis 1.0.5)
 
 User memilih opsi A: ikon taskbar tetap ada saat jendela terbuka atau di-minimize (dengan tombol
 ⏮ ⏯ ⏭ saat kursor diarahkan ke ikonnya), dan hilang saat jendela disembunyikan ke tray. Tombolnya

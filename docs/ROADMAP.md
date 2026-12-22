@@ -51,7 +51,7 @@ Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, 
 
 **Normalisasi volume (2026-12-22, di luar roadmap, rilis 1.0.2; perbaikan analisis 1.0.3):** tiap lagu dianalisis sekali (LUFS, BS.1770), hasil disimpan di `tracks` (migrasi v4), volume disamakan ke −14 LUFS saat diputar; sakelar di Pengaturan → Pemutaran. Detail di `specs/normalisasi-volume.md`.
 
-**Ikon tray (2026-12-22, di luar roadmap):** ikon Musicc di dekat jam dengan menu Putar/Jeda, Berikutnya, Sebelumnya, Tampilkan, Keluar; tombol X menyembunyikan jendela ke tray (bisa diganti di Pengaturan → Jendela). Sekaligus memperbaiki bug lama: `app.quit()` saat jendela masih ada tidak menutup app. Rincian di `docs/specs/tray.md`.
+**Ikon tray (2026-12-22, di luar roadmap, rilis 1.0.4):** ikon Musicc di dekat jam dengan menu Putar/Jeda, Berikutnya, Sebelumnya, Tampilkan, Keluar; tombol X menyembunyikan jendela ke tray (bisa diganti di Pengaturan → Jendela). Sekaligus memperbaiki bug lama: `app.quit()` saat jendela masih ada tidak menutup app. Rincian di `docs/specs/tray.md`.
 
 ## Milestone 1 — Pencarian instan
 

@@ -1,6 +1,6 @@
 # Ikon tray (di luar roadmap)
 
-Status: selesai di kode (2026-12-22), belum dirilis.
+Status: DIRILIS di v1.0.4 (2026-12-22).
 
 Dipilih user dari daftar fitur kenyamanan setelah rilis 1.0.3.
 

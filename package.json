@@ -1,6 +1,6 @@
 {
   "name": "musicc",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Pemutar musik offline",
   "main": "./out/main/index.js",
   "author": "musicc",

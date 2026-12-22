@@ -49,6 +49,8 @@ Di luar roadmap, sudah jadi (2026-12-17): tema manual, perapian judul otomatis, 
 
 **Favorit (2026-12-21, di luar roadmap):** tombol ❤ + playlist otomatis "Disukai", tabel `favorites` (migrasi v3). Detail di `specs/favorit.md`.
 
+**Normalisasi volume (2026-12-22, di luar roadmap, rilis 1.0.2):** tiap lagu dianalisis sekali (LUFS, BS.1770), hasil disimpan di `tracks` (migrasi v4), volume disamakan ke −14 LUFS saat diputar; sakelar di Pengaturan → Pemutaran. Detail di `specs/normalisasi-volume.md`.
+
 ## Milestone 1 — Pencarian instan
 
 | #   | Tahap         | Hasil                                                                                                                           | DoD                                             |

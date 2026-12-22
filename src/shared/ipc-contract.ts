@@ -9,6 +9,7 @@
 import type { QueueSnapshot } from './queue'
 import type {
   ArtistRow,
+  DuplicateGroup,
   LibraryFolder,
   LoudnessInfo,
   LoudnessPending,
@@ -136,6 +137,13 @@ export interface InvokeContract {
   /** Tombol X: sembunyikan ke tray (bawaan) atau tutup Musicc. */
   'settings:getCloseToTray': { req: void; res: boolean }
   'settings:setCloseToTray': { req: { enabled: boolean }; res: boolean }
+  /** Lagu dobel. */
+  'duplicates:list': { req: void; res: DuplicateGroup[] }
+  'duplicates:count': { req: void; res: number }
+  /** Buang trackId ke Recycle Bin; playlist + ❤ dipindah ke keepId. */
+  'duplicates:trash': { req: { trackId: number; keepId: number }; res: void }
+  /** "Bukan dobel". */
+  'duplicates:ignore': { req: { trackIds: number[] }; res: { ignored: number } }
   /** Renderer melaporkan lagu aktif + status putar untuk ikon tray. */
   'tray:setPlayback': { req: TrayPlayback; res: void }
 }
@@ -219,6 +227,10 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'settings:getCloseToTray': true,
   'settings:setCloseToTray': true,
   'tray:setPlayback': true,
+  'duplicates:list': true,
+  'duplicates:count': true,
+  'duplicates:trash': true,
+  'duplicates:ignore': true,
   'settings:setNormalize': true
 }
 

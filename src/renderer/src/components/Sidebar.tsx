@@ -1,4 +1,5 @@
-import { Heart, ListMusic, Music, Plus, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Copy, Heart, ListMusic, Music, Plus, Settings, Users, type LucideIcon } from 'lucide-react'
+import { useDuplicateCount } from '../duplicates'
 import { openMenu } from '../menu'
 import { goRoot, rootOf, useView, type View } from '../nav'
 import { createPlaylistFlow, usePlaylists } from '../playlists'
@@ -12,8 +13,14 @@ const ITEMS: { name: View['name']; label: string; icon: LucideIcon }[] = [
 export function Sidebar(): React.JSX.Element {
   const { view } = useView()
   const lists = usePlaylists()
+  const duplicates = useDuplicateCount()
   const active = rootOf(view)
-  const item = (name: View['name'], label: string, Icon: LucideIcon): React.JSX.Element => (
+  const item = (
+    name: View['name'],
+    label: string,
+    Icon: LucideIcon,
+    badge?: number
+  ): React.JSX.Element => (
     <li key={name}>
       <button
         className={active === name ? 'nav-item on' : 'nav-item'}
@@ -25,13 +32,21 @@ export function Sidebar(): React.JSX.Element {
           <Icon size={18} />
         </span>
         {label}
+        {badge !== undefined && (
+          <span className="nav-badge" aria-label={`${badge} kelompok`}>
+            {badge}
+          </span>
+        )}
       </button>
     </li>
   )
   return (
     <nav className="sidebar" aria-label="Navigasi">
       <div className="brand">Musicc</div>
-      <ul>{ITEMS.map((i) => item(i.name, i.label, i.icon))}</ul>
+      <ul>
+        {ITEMS.map((i) => item(i.name, i.label, i.icon))}
+        {duplicates > 0 && item('duplicates', 'Lagu dobel', Copy, duplicates)}
+      </ul>
       <div className="nav-heading-row">
         <h2 className="nav-heading muted">Playlist</h2>
         <button

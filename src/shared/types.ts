@@ -124,3 +124,22 @@ export interface TrayPlayback {
 
 /** Perintah dari menu ikon tray ke pemutar. */
 export type TrayCommand = 'toggle' | 'next' | 'prev'
+
+/** Satu salinan di kelompok lagu dobel. */
+export interface DuplicateTrack extends TrackRow {
+  /** Folder tempat file berada. */
+  folder: string
+  bitrate: number | null
+  fileSize: number
+  /** Dipakai di berapa playlist. */
+  playlistCount: number
+  liked: boolean
+  /** Salinan yang disarankan disimpan (bitrate tertinggi). */
+  keep: boolean
+}
+
+/** exact = isi audio identik; similar = judul + artis sama, durasi selisih ≤ 3 detik. */
+export interface DuplicateGroup {
+  kind: 'exact' | 'similar'
+  tracks: DuplicateTrack[]
+}

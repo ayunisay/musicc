@@ -21,6 +21,13 @@ import {
 import { checkForUpdates, getUpdateStatus, installUpdate } from '../updater'
 import { getCloseToTray, parseTrayPlayback, setCloseToTray } from '../services/tray'
 import { setTrayPlayback } from '../tray'
+import {
+  countDuplicates,
+  forgetTrashed,
+  ignoreDuplicates,
+  listDuplicates,
+  planTrash
+} from '../services/duplicates'
 import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
 import {
   addPlaylistTracks,
@@ -168,4 +175,26 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('settings:getCloseToTray', () => getCloseToTray(db))
   handle('settings:setCloseToTray', (req) => setCloseToTray(db, req))
   handle('tray:setPlayback', (req) => setTrayPlayback(parseTrayPlayback(req)))
+
+  handle('duplicates:list', () => listDuplicates(db))
+  handle('duplicates:count', () => countDuplicates(db))
+  handle('duplicates:ignore', (req) => ignoreDuplicates(db, req))
+  handle('duplicates:trash', async (req) => {
+    const plan = planTrash(db, req)
+    // File dulu: kalau gagal dibuang, pustaka tidak diubah.
+    if (existsSync(plan.path)) {
+      try {
+        await shell.trashItem(plan.path)
+      } catch (err) {
+        throw new AppError(
+          'IO_ERROR',
+          `File tidak bisa dipindah ke Recycle Bin: ${err instanceof Error ? err.message : String(err)}`
+        )
+      }
+    }
+    const { changedPlaylistIds, favoritesChanged } = forgetTrashed(db, plan)
+    broadcast('library:changed', { added: [], updated: [], missing: [], removed: [plan.trackId] })
+    for (const playlistId of changedPlaylistIds) broadcast('playlist:changed', { playlistId })
+    if (favoritesChanged) broadcast('favorites:changed', {})
+  })
 }

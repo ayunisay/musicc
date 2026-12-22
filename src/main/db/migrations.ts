@@ -124,5 +124,21 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE tracks ADD COLUMN loudness_ver  INTEGER;
       CREATE INDEX idx_tracks_loudness_ver ON tracks(loudness_ver);
     `
+  },
+  {
+    // Lagu dobel (di luar roadmap) — docs/specs/lagu-dobel.md
+    // Pasangan yang ditandai "Bukan dobel", disimpan per fingerprint (tetap berlaku walau file
+    // dipindah atau tag-nya diedit). fp_a < fp_b supaya satu pasangan hanya punya satu baris.
+    version: 5,
+    name: 'duplicate_ignores',
+    up: /* sql */ `
+      CREATE TABLE duplicate_ignores (
+        fp_a       TEXT    NOT NULL,
+        fp_b       TEXT    NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (fp_a, fp_b),
+        CHECK (fp_a < fp_b)
+      ) WITHOUT ROWID;
+    `
   }
 ]

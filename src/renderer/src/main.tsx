@@ -8,6 +8,7 @@ import { player } from './audio/player'
 import { installMediaSession } from './mediaSession'
 import { startLoudnessAnalyzer } from './loudness'
 import { installTrayBridge } from './trayBridge'
+import { startDuplicateWatch } from './duplicates'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,3 +21,4 @@ installMediaSession(engine, player)
 installTrayBridge(engine, player)
 void player.restore()
 void startLoudnessAnalyzer()
+startDuplicateWatch()

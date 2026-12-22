@@ -1,3 +1,4 @@
+import { inflateSync } from 'zlib'
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { AppError } from '../src/main/errors'
 import {
@@ -6,6 +7,7 @@ import {
   setCloseToTray,
   takeTrayHint
 } from '../src/main/services/tray'
+import { encodePng, glyphPixels, thumbarSpec } from '../src/main/thumbarIcons'
 import { EMPTY_PLAYBACK, trayMenuTemplate, trayTooltip } from '../src/main/trayMenu'
 import type { TrayPlayback } from '../src/shared/types'
 import type { TrayActions } from '../src/main/trayMenu'
@@ -100,5 +102,68 @@ describe('menu dan tooltip tray', () => {
   it('tanda & di judul ditampilkan apa adanya (bukan penanda shortcut Windows)', () => {
     const items = trayMenuTemplate({ ...song, title: 'Rock & Roll' }, actions())
     expect(items[0].label).toBe('Rock && Roll — Daft Punk')
+  })
+})
+
+describe('tombol thumbnail taskbar', () => {
+  it('urutan ⏮ ⏯ ⏭, ikon tengah ikut status, mati semua tanpa lagu', () => {
+    expect(thumbarSpec(song).map((b) => [b.glyph, b.action, b.tooltip, b.enabled])).toEqual([
+      ['prev', 'prev', 'Sebelumnya', true],
+      ['pause', 'toggle', 'Jeda', true],
+      ['next', 'next', 'Berikutnya', true]
+    ])
+    expect(thumbarSpec({ ...song, playing: false })[1]).toMatchObject({
+      glyph: 'play',
+      tooltip: 'Putar'
+    })
+    expect(thumbarSpec(EMPTY_PLAYBACK).every((b) => !b.enabled)).toBe(true)
+  })
+
+  it('ikon digambar dengan warna yang diminta dan tepi transparan', () => {
+    for (const g of ['prev', 'play', 'pause', 'next'] as const) {
+      for (const size of [16, 20, 24, 32]) {
+        const px = glyphPixels(g, size, [255, 255, 255])
+        expect(px).toHaveLength(size * size * 4)
+        const alpha = (x: number, y: number): number => px[(y * size + x) * 4 + 3]
+        let filled = 0
+        for (let i = 3; i < px.length; i += 4) if (px[i] > 127) filled++
+        expect(filled / (size * size)).toBeGreaterThan(0.15) // cukup tebal untuk terlihat
+        expect(filled / (size * size)).toBeLessThan(0.6)
+        expect(alpha(0, 0)).toBe(0) // pojok kosong
+        expect(alpha(size - 1, size - 1)).toBe(0)
+        expect(px[0]).toBe(255)
+      }
+    }
+  })
+
+  it('⏮ adalah cermin ⏭', () => {
+    const size = 32
+    const prev = glyphPixels('prev', size, [0, 0, 0])
+    const next = glyphPixels('next', size, [0, 0, 0])
+    let diff = 0
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        diff += Math.abs(prev[(y * size + x) * 4 + 3] - next[(y * size + (size - 1 - x)) * 4 + 3])
+      }
+    }
+    expect(diff / (size * size)).toBeLessThan(2)
+  })
+
+  it('menghasilkan PNG yang sah', () => {
+    const png = encodePng(glyphPixels('play', 16, [255, 255, 255]), 16, 16)
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    expect(png.toString('ascii', 12, 16)).toBe('IHDR')
+    expect(png.readUInt32BE(16)).toBe(16)
+    expect(png.readUInt32BE(20)).toBe(16)
+    expect(png.toString('ascii', png.length - 8, png.length - 4)).toBe('IEND')
+    // isi IDAT bisa dibuka lagi dan sama dengan piksel aslinya
+    const idatLen = png.readUInt32BE(33)
+    expect(png.toString('ascii', 37, 41)).toBe('IDAT')
+    const raw = inflateSync(png.subarray(41, 41 + idatLen))
+    expect(raw).toHaveLength((16 * 4 + 1) * 16)
+    expect(raw[0]).toBe(0)
+    expect([...raw.subarray(1, 65)]).toEqual([
+      ...glyphPixels('play', 16, [255, 255, 255]).subarray(0, 64)
+    ])
   })
 })

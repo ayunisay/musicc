@@ -14,7 +14,7 @@ import { readPicture } from './scanner/meta'
 import { getTheme } from './services/theme'
 import { tidyExistingTitles } from './services/tidyTitles'
 import { startUpdater } from './updater'
-import { createTray, destroyTray, hasTray, showTrayHint, showWindow } from './tray'
+import { createTray, destroyTray, hasTray, refreshThumbar, showTrayHint, showWindow } from './tray'
 import { getCloseToTray, takeTrayHint } from './services/tray'
 
 // Satu app saja per folder data: dua app yang menulis DB yang sama bisa saling bentrok.
@@ -66,6 +66,7 @@ function createWindow(): void {
 
   const win = mainWindow
   win.on('ready-to-show', () => win.show())
+  win.on('show', () => refreshThumbar())
   // Tombol X → sembunyikan ke tray (musik tetap jalan), kecuali dimatikan di Pengaturan.
   win.on('close', (event) => {
     if (appQuitting || !db || !hasTray() || !getCloseToTray(db)) return
@@ -133,6 +134,7 @@ app.whenReady().then(() => {
     command: (action) => broadcast('player:command', { action }),
     quit: () => app.quit()
   })
+  nativeTheme.on('updated', () => refreshThumbar())
   startUpdater((s) => broadcast('update:status', s))
   // Pindai ulang semua folder saat start (cepat bila tidak ada perubahan) + mulai memantau.
   scanner.start().catch((err) => console.error('[scanner]', err))

@@ -1,6 +1,7 @@
-import { Menu, Tray, nativeImage, type BrowserWindow } from 'electron'
+import { Menu, Tray, nativeImage, nativeTheme, type BrowserWindow } from 'electron'
 import type { TrayCommand, TrayPlayback } from '../shared/types'
 import { EMPTY_PLAYBACK, trayMenuTemplate, trayTooltip } from './trayMenu'
+import { encodePng, glyphPixels, thumbarSpec, type Glyph } from './thumbarIcons'
 
 let tray: Tray | null = null
 let playback: TrayPlayback = EMPTY_PLAYBACK
@@ -51,6 +52,7 @@ export function createTray(d: TrayDeps): void {
   tray.on('click', showWindow)
   tray.on('double-click', showWindow)
   refresh()
+  refreshThumbar()
 }
 
 export function hasTray(): boolean {
@@ -63,8 +65,50 @@ export function setTrayPlayback(p: TrayPlayback): void {
     p.artist === playback.artist &&
     p.playing === playback.playing &&
     p.hasTrack === playback.hasTrack
+  const buttonsChanged = p.playing !== playback.playing || p.hasTrack !== playback.hasTrack
   playback = p
   if (!same) refresh()
+  if (buttonsChanged) refreshThumbar()
+}
+
+const glyphCache = new Map<string, Electron.NativeImage>()
+
+/** Ikon tombol thumbnail: putih di taskbar gelap, hitam di taskbar terang; 16 px ×1–2. */
+function glyphImage(glyph: Glyph, dark: boolean): Electron.NativeImage {
+  const key = `${glyph}:${dark}`
+  const cached = glyphCache.get(key)
+  if (cached) return cached
+  const rgb: [number, number, number] = dark ? [255, 255, 255] : [32, 32, 32]
+  const img = nativeImage.createEmpty()
+  for (const scaleFactor of [1, 1.25, 1.5, 2]) {
+    const size = Math.round(16 * scaleFactor)
+    const buffer = encodePng(glyphPixels(glyph, size, rgb), size, size)
+    img.addRepresentation({ scaleFactor, width: size, height: size, buffer })
+  }
+  glyphCache.set(key, img)
+  return img
+}
+
+/**
+ * Tombol ⏮ ⏯ ⏭ di thumbnail taskbar (khusus Windows). Dipasang ulang saat jendela muncul lagi
+ * (setelah disembunyikan ke tray) dan saat tema taskbar berganti.
+ */
+export function refreshThumbar(): void {
+  if (process.platform !== 'win32' || !deps) return
+  const d = deps
+  const win = d.window()
+  if (!win || win.isDestroyed()) return
+  const dark = nativeTheme.shouldUseDarkColorsForSystemIntegratedUI
+  win.setThumbarButtons(
+    thumbarSpec(playback).map((b) => ({
+      icon: glyphImage(b.glyph, dark),
+      tooltip: b.tooltip,
+      // Jangan tulis ['enabled']: Electron 44 menolaknya (setThumbarButtons → false, tombol tidak
+      // dipasang) walau dokumentasinya menyebut itu nilai bawaan. Kosong = aktif.
+      flags: b.enabled ? [] : ['disabled'],
+      click: () => d.command(b.action)
+    }))
+  )
 }
 
 /** Pemberitahuan Windows bahwa Musicc tetap berjalan setelah jendelanya ditutup. */

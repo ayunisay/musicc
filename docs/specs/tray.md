@@ -47,5 +47,25 @@ sebelum tray (dicek dengan kode lama). Lewat tombol X tidak kena, karena jalurny
   menu Jeda/Putar/Berikutnya/Sebelumnya, X menyembunyikan jendela dan musik tetap jalan,
   pemberitahuan tercatat sekali, membuka Musicc lagi memunculkan jendela, "Keluar" menutup app
   (kode 0), sakelar "Tutup Musicc" membuat X menutup app, tidak ada error di log.
-- Belum dicek dengan mata: tampilan ikon di taskbar dan menu klik kanan (screenshot otomatis gagal
-  menangkap area tray).
+- Screenshot otomatis gagal menangkap area tray; setelah update ke 1.0.4 user mengecek sendiri ikon,
+  menu klik kanan, dan tombol X, dan semuanya jalan ("udah bisa aman").
+
+## Tombol thumbnail taskbar ⏮ ⏯ ⏭ (2026-12-22, belum dirilis)
+
+User memilih opsi A: ikon taskbar tetap ada saat jendela terbuka atau di-minimize (dengan tombol
+⏮ ⏯ ⏭ saat kursor diarahkan ke ikonnya), dan hilang saat jendela disembunyikan ke tray. Tombolnya
+menempel di ikon taskbar, jadi tidak bisa ada tanpa ikon taskbar.
+
+- Ikon digambar di kode (`src/main/thumbarIcons.ts`: bentuk di kisi 16×16, tepi dihaluskan,
+  disimpan sebagai PNG 16/20/24/32 px), putih di taskbar gelap dan hitam di taskbar terang
+  (`nativeTheme.shouldUseDarkColorsForSystemIntegratedUI`).
+- Ikon tengah ikut status (⏸ Jeda / ▶ Putar); semua tombol mati saat tidak ada lagu.
+- Dipasang ulang saat jendela muncul lagi dan saat tema Windows berganti.
+- Temuan: `flags: ['enabled']` membuat `setThumbarButtons` mengembalikan `false` dan tombol tidak
+  terpasang di Electron 44, padahal dokumentasinya menyebut itu nilai bawaan. Tanpa flag, `[]`,
+  `['disabled']`, dan `['dismissonclick']` diterima. Jadi tombol aktif dikirim tanpa flag.
+
+Verifikasi: `npm run check` 273 tes (4 tes baru). Uji app hasil build dengan data terisolasi 13/13:
+Windows menerima tombolnya, klik ⏯/⏭/⏮ menjeda, memutar, dan berganti lagu, ikon tengah berubah,
+tombol terpasang lagi setelah jendela disembunyikan lalu dimunculkan, "Keluar" tetap menutup app.
+Gambar ikon dicek dengan mata dari PNG yang disimpan. Tampilan di taskbar sungguhan belum dicek.

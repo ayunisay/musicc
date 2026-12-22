@@ -19,6 +19,8 @@ import {
   setNormalize
 } from '../services/loudness'
 import { checkForUpdates, getUpdateStatus, installUpdate } from '../updater'
+import { getCloseToTray, parseTrayPlayback, setCloseToTray } from '../services/tray'
+import { setTrayPlayback } from '../tray'
 import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
 import {
   addPlaylistTracks,
@@ -163,4 +165,7 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   })
   handle('settings:getNormalize', () => getNormalize(db))
   handle('settings:setNormalize', (req) => setNormalize(db, req))
+  handle('settings:getCloseToTray', () => getCloseToTray(db))
+  handle('settings:setCloseToTray', (req) => setCloseToTray(db, req))
+  handle('tray:setPlayback', (req) => setTrayPlayback(parseTrayPlayback(req)))
 }

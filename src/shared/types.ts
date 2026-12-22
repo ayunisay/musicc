@@ -113,3 +113,14 @@ export interface LoudnessStats {
   done: number
   failed: number
 }
+
+/** Status pemutaran untuk tooltip + menu ikon tray. */
+export interface TrayPlayback {
+  title: string
+  artist: string
+  playing: boolean
+  hasTrack: boolean
+}
+
+/** Perintah dari menu ikon tray ke pemutar. */
+export type TrayCommand = 'toggle' | 'next' | 'prev'

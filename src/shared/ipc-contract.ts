@@ -19,6 +19,8 @@ import type {
   ThemePref,
   TrackRow,
   TrackSort,
+  TrayCommand,
+  TrayPlayback,
   UpdateStatus
 } from './types'
 
@@ -131,6 +133,11 @@ export interface InvokeContract {
   /** Normalisasi volume; bawaan aktif. */
   'settings:getNormalize': { req: void; res: boolean }
   'settings:setNormalize': { req: { enabled: boolean }; res: boolean }
+  /** Tombol X: sembunyikan ke tray (bawaan) atau tutup Musicc. */
+  'settings:getCloseToTray': { req: void; res: boolean }
+  'settings:setCloseToTray': { req: { enabled: boolean }; res: boolean }
+  /** Renderer melaporkan lagu aktif + status putar untuk ikon tray. */
+  'tray:setPlayback': { req: TrayPlayback; res: void }
 }
 
 /** Event main → renderer (webContents.send ↔ ipcRenderer.on). */
@@ -149,6 +156,8 @@ export interface EventContract {
   /** Daftar favorit berubah. */
   'favorites:changed': Record<string, never>
   'update:status': UpdateStatus
+  /** Perintah dari menu ikon tray. */
+  'player:command': { action: TrayCommand }
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -207,6 +216,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'settings:getTheme': true,
   'settings:setTheme': true,
   'settings:getNormalize': true,
+  'settings:getCloseToTray': true,
+  'settings:setCloseToTray': true,
+  'tray:setPlayback': true,
   'settings:setNormalize': true
 }
 
@@ -216,7 +228,8 @@ const EVENT_CHANNELS: Record<EventChannel, true> = {
   'library:coversChanged': true,
   'playlist:changed': true,
   'favorites:changed': true,
-  'update:status': true
+  'update:status': true,
+  'player:command': true
 }
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key)

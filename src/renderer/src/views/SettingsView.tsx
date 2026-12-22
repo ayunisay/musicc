@@ -170,6 +170,9 @@ export function SettingsView(): React.JSX.Element {
           : 'Dipilih manual; pengaturan Windows diabaikan.'}
       </p>
 
+      <h2>Jendela</h2>
+      <CloseToTraySection onError={setError} />
+
       <h2>Pemutaran</h2>
       <NormalizeSection version={version} onError={setError} />
 
@@ -238,6 +241,47 @@ function describeLoudness(s: LoudnessStats): string {
 }
 
 /** Sakelar normalisasi volume + kemajuan analisis (normalisasi volume N4). */
+/** Tombol X: sembunyikan ke tray (musik tetap jalan) atau tutup Musicc. */
+function CloseToTraySection({ onError }: { onError: (msg: string) => void }): React.JSX.Element {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  useEffect(() => {
+    void window.api.invoke('settings:getCloseToTray').then((r) => r.ok && setEnabled(r.data))
+  }, [])
+
+  const onToggle = async (value: boolean): Promise<void> => {
+    const r = await window.api.invoke('settings:setCloseToTray', { enabled: value })
+    if (r.ok) setEnabled(r.data)
+    else onError(r.error.message)
+  }
+
+  return (
+    <>
+      <div className="theme-choice" role="group" aria-label="Tombol tutup jendela">
+        {[
+          { value: true, label: 'Sembunyikan ke tray' },
+          { value: false, label: 'Tutup Musicc' }
+        ].map((o) => (
+          <button
+            key={o.label}
+            className={enabled === o.value ? 'toggle on' : 'toggle'}
+            aria-pressed={enabled === o.value}
+            disabled={enabled === null}
+            onClick={() => void onToggle(o.value)}
+            data-close-to-tray={o.value ? 'on' : 'off'}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {enabled === false
+          ? 'Tombol X menutup Musicc dan musik berhenti.'
+          : 'Tombol X menyembunyikan jendela; musik tetap diputar. Buka lagi lewat ikon Musicc di dekat jam, atau klik kanan ikonnya → Keluar untuk menutup.'}
+      </p>
+    </>
+  )
+}
+
 function NormalizeSection({
   version,
   onError

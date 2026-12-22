@@ -14,6 +14,8 @@ import { readPicture } from './scanner/meta'
 import { getTheme } from './services/theme'
 import { tidyExistingTitles } from './services/tidyTitles'
 import { startUpdater } from './updater'
+import { createTray, destroyTray, hasTray, showTrayHint, showWindow } from './tray'
+import { getCloseToTray, takeTrayHint } from './services/tray'
 
 // Satu app saja per folder data: dua app yang menulis DB yang sama bisa saling bentrok.
 // Membuka Musicc lagi saat sudah terbuka → jendela yang ada dimunculkan.
@@ -27,12 +29,14 @@ let db: DB | null = null
 let scanner: LibraryScanner | null = null
 let mainWindow: BrowserWindow | null = null
 
-app.on('second-instance', () => {
-  if (!mainWindow) return
-  if (mainWindow.isMinimized()) mainWindow.restore()
-  mainWindow.show()
-  mainWindow.focus()
+// true setelah Musicc benar-benar mau keluar (menu tray "Keluar", pasang update, logout Windows):
+// tombol X tidak lagi menyembunyikan jendela ke tray.
+let appQuitting = false
+app.on('before-quit', () => {
+  appQuitting = true
 })
+
+app.on('second-instance', () => showWindow())
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -62,6 +66,13 @@ function createWindow(): void {
 
   const win = mainWindow
   win.on('ready-to-show', () => win.show())
+  // Tombol X → sembunyikan ke tray (musik tetap jalan), kecuali dimatikan di Pengaturan.
+  win.on('close', (event) => {
+    if (appQuitting || !db || !hasTray() || !getCloseToTray(db)) return
+    event.preventDefault()
+    win.hide()
+    if (takeTrayHint(db)) showTrayHint()
+  })
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
   })
@@ -116,6 +127,12 @@ app.whenReady().then(() => {
   })
   registerIpcHandlers(db, scanner)
   createWindow()
+  createTray({
+    iconPath: icon,
+    window: () => mainWindow,
+    command: (action) => broadcast('player:command', { action }),
+    quit: () => app.quit()
+  })
   startUpdater((s) => broadcast('update:status', s))
   // Pindai ulang semua folder saat start (cepat bila tidak ada perubahan) + mulai memantau.
   scanner.start().catch((err) => console.error('[scanner]', err))
@@ -140,8 +157,12 @@ app.on('will-quit', (event) => {
   Promise.resolve(s?.dispose())
     .catch((err) => console.error('[scanner] dispose', err))
     .finally(() => {
+      destroyTray()
       db?.close()
       db = null
-      app.quit()
+      // Ditunda satu giliran: kalau dipanggil langsung (masih di dalam proses will-quit yang dibatalkan),
+      // Electron mengabaikannya dan app tidak pernah keluar. Terlihat saat keluar lewat app.quit()
+      // dengan jendela masih ada, mis. menu tray "Keluar"; lewat tombol X tidak kena.
+      setTimeout(() => app.quit(), 0)
     })
 })

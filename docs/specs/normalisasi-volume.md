@@ -1,6 +1,6 @@
 # Normalisasi volume (di luar roadmap) — rencana
 
-**Status: DIKERJAKAN — N1–N4 selesai (2026-12-22); tinggal N5 (coba dengar + rilis 1.0.2).** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
+**Status: DIRILIS di v1.0.2 (2026-12-22).** Tinggal pengguna mencoba dengar di pustakanya sendiri. Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
 jadi kerasnya beda-beda antar lagu.
 
 ## Cara kerja
@@ -91,6 +91,8 @@ Uji jalan CDP di app hasil build (data terisolasi, 2026-12-22), 8/8 lolos: sinus
 - Pengaturan → bagian Pemutaran: sakelar "Normalisasi volume" + status "12 / 14 lagu dianalisis".
 
 ### N5 — Verifikasi dan rilis
+
+**Rilis 2026-12-22:** versi 1.0.2 (`ccee53b`), tag `v1.0.2`; workflow GitHub Actions menerbitkan **satu** rilis "Musicc 1.0.2" berisi `latest.yml`, `musicc-1.0.2-setup.exe`, dan `.blockmap`, berlabel Latest (dicek lewat API publik). Belum: pengguna mencoba dengar di 14 lagunya.
 
 - `npm run check` hijau.
 - Uji jalan CDP dengan dua file uji yang kerasnya beda jauh: keduanya dianalisis, gain berbeda

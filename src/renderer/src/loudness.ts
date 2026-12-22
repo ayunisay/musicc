@@ -38,6 +38,7 @@ export const loudnessAnalyzer = new LoudnessAnalyzer({
     return new OfflineAudioContext(1, 1, sampleRate).decodeAudioData(data)
   },
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  deadline: (ms) => new Promise((r) => setTimeout(r, ms)),
   yieldNow: () => new Promise((r) => setTimeout(r, 0)),
   now: () => performance.now()
 })

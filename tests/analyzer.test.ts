@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   FetchFailed,
   LoudnessAnalyzer,
+  MAX_ATTEMPTS,
   MAX_DURATION_MS,
+  RETRY_MS,
   decodeRateFor,
   measureDecoded,
   type AnalyzerDeps,
@@ -46,6 +48,7 @@ function fakeLibrary(tracks: LoudnessPending[]): {
       return decodeImpl.fn(p, rate)
     },
     sleep: async () => {},
+    deadline: () => new Promise(() => {}), // bawaan: tidak pernah lewat batas waktu
     yieldNow: async () => {},
     now: () => 0
   }
@@ -203,5 +206,56 @@ describe('LoudnessAnalyzer', () => {
     await a.run()
     expect(saved.size).toBe(1)
     err.mockRestore()
+  })
+
+  it('lagu yang macet lewat batas waktu dilewati, lagu berikutnya tetap jalan', async () => {
+    const { deps, saved, decodeImpl } = fakeLibrary([track(1), track(2)])
+    decodeImpl.fn = (p) =>
+      p.id === 1 ? new Promise(() => {}) : Promise.resolve(sineAudio(8000, 2, -20))
+    let release!: () => void
+    deps.deadline = () => new Promise<void>((r) => (release = r))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const a = new LoudnessAnalyzer(deps)
+    a.setEnabled(true, 1e9)
+    const run = a.run()
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    release() // batas waktu lagu 1 habis
+    await run
+    expect(saved.has(1)).toBe(false)
+    expect(saved.has(2)).toBe(true)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+    a.setEnabled(false)
+  })
+
+  it('gagal sementara dicoba lagi setelah RETRY_MS, paling banyak MAX_ATTEMPTS kali', async () => {
+    const { deps, saved, decodeCalls, decodeImpl } = fakeLibrary([track(1)])
+    let failures = 1
+    decodeImpl.fn = async () => {
+      if (failures-- > 0) throw new FetchFailed('HTTP 500')
+      return sineAudio(8000, 2, -20)
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const a = new LoudnessAnalyzer(deps)
+    a.setEnabled(true, 1e9)
+    await a.run()
+    expect(saved.has(1)).toBe(false)
+    await vi.advanceTimersByTimeAsync(RETRY_MS + 10)
+    await vi.waitFor(() => expect(saved.has(1)).toBe(true))
+    expect(decodeCalls).toEqual([1, 1])
+
+    // selalu gagal → berhenti setelah MAX_ATTEMPTS percobaan
+    const b = fakeLibrary([track(7)])
+    b.decodeImpl.fn = async () => {
+      throw new FetchFailed('HTTP 500')
+    }
+    const c = new LoudnessAnalyzer(b.deps)
+    c.setEnabled(true, 1e9)
+    await c.run()
+    for (let i = 0; i < MAX_ATTEMPTS + 2; i++) await vi.advanceTimersByTimeAsync(RETRY_MS + 10)
+    expect(b.decodeCalls).toHaveLength(MAX_ATTEMPTS)
+    warn.mockRestore()
+    a.setEnabled(false)
+    c.setEnabled(false)
   })
 })

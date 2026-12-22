@@ -52,7 +52,11 @@ function createWindow(): void {
       nodeIntegration: false,
       // Supaya AudioContext bisa dinyalakan saat app dibuka (perangkat audio Windows butuh ±1,5 dtk
       // untuk siap); tanpa ini suara pertama baru keluar lama setelah tombol putar ditekan.
-      autoplayPolicy: 'no-user-gesture-required'
+      autoplayPolicy: 'no-user-gesture-required',
+      // Tetap jalan penuh saat jendela tertutup / di-minimize. Tanpa ini Chromium memperlambat timer
+      // di halaman tersembunyi, dan analisis loudness (normalisasi volume) nyaris berhenti
+      // (terlihat di 1.0.2: lagu baru selesai dianalisis hanya saat jendela Musicc di depan).
+      backgroundThrottling: false
     }
   })
 

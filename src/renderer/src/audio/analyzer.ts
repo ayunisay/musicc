@@ -30,6 +30,8 @@ export interface AnalyzerDeps {
   /** Melempar FetchFailed bila file tidak bisa diambil; error lain = gagal dekode. */
   decode(p: LoudnessPending, sampleRate: number): Promise<DecodedAudio>
   sleep(ms: number): Promise<void>
+  /** Selesai setelah `ms`: batas waktu satu lagu (terpisah dari `sleep` supaya mudah dites). */
+  deadline(ms: number): Promise<void>
   /** Jeda singkat ke event loop di tengah pengukuran. */
   yieldNow(): Promise<void>
   now(): number
@@ -38,6 +40,11 @@ export interface AnalyzerDeps {
 export const START_DELAY_MS = 5000
 export const KICK_DELAY_MS = 1500
 export const GAP_MS = 300
+/** Batas waktu satu lagu (ambil + dekode + ukur); normalnya beberapa detik. */
+export const TRACK_TIMEOUT_MS = 90_000
+/** Lagu yang gagal sementara dicoba lagi setelah jeda ini, paling banyak MAX_ATTEMPTS kali per sesi. */
+export const RETRY_MS = 5 * 60_000
+export const MAX_ATTEMPTS = 3
 const BATCH = 20
 const MAX_PENDING = 100 // batas IPC loudness:pending
 /** Lagu lebih panjang dari ini tidak dianalisis (hasil dekode terlalu besar di memori). */
@@ -81,8 +88,10 @@ export class LoudnessAnalyzer {
   private enabled = false
   private running = false
   private timer: ReturnType<typeof setTimeout> | null = null
-  /** Lagu yang gagal diambil di sesi ini: tidak diulang sampai app dibuka lagi. */
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
+  /** Lagu yang gagal sementara (gagal diambil / lewat batas waktu): dilewati sampai dicoba lagi. */
   private readonly skipped = new Set<number>()
+  private readonly attempts = new Map<number, number>()
   private readonly listeners = new Set<Listener>()
 
   constructor(private readonly deps: AnalyzerDeps) {}
@@ -101,7 +110,7 @@ export class LoudnessAnalyzer {
   setEnabled(enabled: boolean, delayMs = KICK_DELAY_MS): void {
     this.enabled = enabled
     if (enabled) this.kick(delayMs)
-    else this.clearTimer()
+    else this.clearTimers()
   }
 
   /** Ada lagu baru / berubah: jalankan setelah jeda, kalau belum jalan. */
@@ -133,30 +142,58 @@ export class LoudnessAnalyzer {
       console.error('[loudness]', err) // IPC gagal: berhenti, dicoba lagi saat kick berikutnya
     } finally {
       this.running = false
+      this.scheduleRetry()
     }
+  }
+
+  /** Lagu yang gagal sementara dicoba lagi setelah RETRY_MS (bila belum MAX_ATTEMPTS kali). */
+  private scheduleRetry(): void {
+    if (!this.enabled || this.retryTimer) return
+    const retryable = [...this.skipped].filter((id) => (this.attempts.get(id) ?? 0) < MAX_ATTEMPTS)
+    if (retryable.length === 0) return
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      for (const id of retryable) this.skipped.delete(id)
+      void this.run() // sedang jalan → putaran itu ikut mengambil lagu-lagu ini
+    }, RETRY_MS)
   }
 
   private async analyzeOne(p: LoudnessPending): Promise<void> {
     const rate = decodeRateFor(p.durationMs)
     let result: LoudnessResult | null = null
     if (rate !== null) {
-      try {
+      const work = (async () => {
         const audio = await this.deps.decode(p, rate)
-        result = await measureDecoded(audio, this.deps.yieldNow, this.deps.now)
+        return measureDecoded(audio, this.deps.yieldNow, this.deps.now)
+      })()
+      work.catch(() => undefined) // bila kalah dari batas waktu, hasil / error-nya diabaikan
+      const timedOut = this.deps.deadline(TRACK_TIMEOUT_MS).then(() => 'timeout' as const)
+      try {
+        const r = await Promise.race([work, timedOut])
+        if (r === 'timeout') return this.failTemporarily(p, 'lewat batas waktu')
+        result = r
       } catch (err) {
-        if (err instanceof FetchFailed) {
-          this.skipped.add(p.id)
-          return
-        }
-        result = null // gagal dekode: ditandai, diputar dengan volume asli
+        if (err instanceof FetchFailed) return this.failTemporarily(p, err.message)
+        console.warn('[loudness] gagal dekode, diputar dengan volume asli:', p.id, err)
+        result = null
       }
     }
     await this.deps.save(p, result)
     for (const l of this.listeners) l(p.id)
   }
 
-  private clearTimer(): void {
+  private failTemporarily(p: LoudnessPending, reason: string): void {
+    this.attempts.set(p.id, (this.attempts.get(p.id) ?? 0) + 1)
+    this.skipped.add(p.id)
+    console.warn(
+      `[loudness] lagu ${p.id} dilewati sementara (${reason}), percobaan ke-${this.attempts.get(p.id)}`
+    )
+  }
+
+  private clearTimers(): void {
     if (this.timer) clearTimeout(this.timer)
+    if (this.retryTimer) clearTimeout(this.retryTimer)
     this.timer = null
+    this.retryTimer = null
   }
 }

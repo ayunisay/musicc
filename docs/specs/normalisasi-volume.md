@@ -1,6 +1,6 @@
 # Normalisasi volume (di luar roadmap) — rencana
 
-**Status: DIRILIS di v1.0.2 (2026-12-22).** Tinggal pengguna mencoba dengar di pustakanya sendiri. Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
+**Status: DIRILIS di v1.0.2 (2026-12-22); perbaikan analisis di v1.0.3.** Diminta pengguna setelah M4. Lagu pengguna hasil unduhan YouTube,
 jadi kerasnya beda-beda antar lagu.
 
 ## Cara kerja
@@ -98,3 +98,18 @@ Uji jalan CDP di app hasil build (data terisolasi, 2026-12-22), 8/8 lolos: sinus
 - Uji jalan CDP dengan dua file uji yang kerasnya beda jauh: keduanya dianalisis, gain berbeda
   sesuai hitungan, sakelar mati → gain 1.
 - Coba dengar di app sungguhan oleh pengguna, lalu rilis **1.0.2** lewat tag (GitHub Actions).
+
+## Temuan setelah rilis 1.0.2 dan perbaikan 1.0.3
+
+**2026-12-22, di laptop pengguna (Musicc 1.0.2 terpasang, 14 lagu):** analisis berhenti di tengah, dua kali. Sesi pertama: 11 lagu selesai, 3 sisanya tertahan lebih dari 8 menit. Setelah app dibuka ulang: 1 lagu selesai, 2 tertahan lagi. Begitu jendela Musicc dibawa ke depan, kedua lagu itu langsung selesai. Ketiga file sehat: salinannya teranalisis normal di app uji (±10 dtk), juga saat sambil memutar dan pindah lagu.
+
+Penyebab yang paling mungkin: Electron memperlambat timer halaman yang tidak terlihat (`backgroundThrottling`, bawaan `true` ✅ `electron.d.ts`), dan penganalisis memakai `setTimeout` untuk jeda antar potongan. ❓ Belum bisa ditiru di app uji: jendela yang di-minimize tetap "visible" dan timer tidak melambat, baik dengan maupun tanpa perbaikan. Dugaan pemicunya jendela yang tertutup jendela lain.
+
+Perbaikan 1.0.3:
+
+- `backgroundThrottling: false` di jendela utama (`src/main/index.ts`).
+- Batas waktu 90 dtk per lagu (`TRACK_TIMEOUT_MS`): lagu yang macet dilewati, lagu berikutnya tetap jalan.
+- Gagal sementara (gagal diambil / lewat batas waktu) dicoba lagi setelah 5 menit, paling banyak 3 kali per sesi (`RETRY_MS`, `MAX_ATTEMPTS`), dan alasannya ditulis ke console (`[loudness] ... dilewati sementara`). Sebelumnya lagu seperti ini dilewati diam-diam sampai app dibuka ulang.
+- 2 tes baru (batas waktu, percobaan ulang); `npm run check` 261 tes hijau.
+
+Cara memastikan di laptop pengguna: tambah lagu baru saat jendela Musicc tertutup jendela lain, lalu cek Pengaturan → Pemutaran.

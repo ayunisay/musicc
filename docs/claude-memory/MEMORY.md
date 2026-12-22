@@ -1,5 +1,5 @@
 - [User profile](user-profile.md) — Indonesian speaker building Musicc; short approvals, picks recommended options
-- [Musicc status](project-musicc-status.md) — 0.7 done + theme, title tidying, lyrics, icons, shortcut; M2 2.1–2.4 done, next 2.6; album UI removed; Favorit done; M4 released v1.0.0; releases via GitHub Actions tag push; volume normalization released in v1.0.2
+- [Musicc status](project-musicc-status.md) — 0.7 done + theme, title tidying, lyrics, icons, shortcut; M2 2.1–2.4 done, next 2.6; album UI removed; Favorit done; M4 released v1.0.0; releases via GitHub Actions tag push; volume normalization released in v1.0.2, analysis stall fix in v1.0.3
 - [Git workflow](feedback-git-workflow.md) — commit only on request; user commits/pushes too, check git state first
 - [GitHub remote](reference-github-remote.md) — origin ayunisay/musicc main; no gh CLI
 - [Smoke testing](reference-smoke-testing.md) — Electron + CDP end-to-end test recipe with isolated user data

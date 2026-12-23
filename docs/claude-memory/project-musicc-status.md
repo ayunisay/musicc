@@ -20,6 +20,7 @@ Added on 2026-12-17 outside the roadmap, at the user's request (commits `9c80cd4
 - Lyrics: `lyrics:get` reads `<song>.lrc`, then `<song>.txt`, then embedded tags. There is a lyrics panel (mic button). Romanisation is basic: Hangul fully, Japanese kana only, kanji left as is. The user picked romanisation-only display, with a toggle for the original script. I must never type lyrics myself; the user supplies the .lrc files.
 - Icons switched from emoji to `lucide-react`. The app icon is the user's hamster photo, cropped and rounded, in `build/` and `resources/`. The window icon now shows on Windows too.
 - Shortcuts on the Desktop and in the Start Menu run `node_modules\electron\dist\electron.exe .` from the project folder. **After code changes, run `npx electron-vite build`**, or the shortcut keeps opening the old build.
+- 2026-12-17: the user wanted a standalone app. `npm run build:win` produces `dist/musicc-1.0.0-setup.exe` (NSIS one-click, per-user, about 126 MB, unsigned). The packaged app was checked: it launches and creates `library.db`. Once installed, the installer's shortcuts replace the dev shortcuts; rebuild and reinstall after code changes.
 
 Still open:
 - Mark the DoD in `docs/specs/M0-0.7-ui.md` and update `docs/ROADMAP.md`. Lyrics and title tidying are not on the roadmap yet.

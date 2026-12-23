@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { EventContract } from '../../../shared/ipc-contract'
-import type { LibraryFolder, ThemePref } from '../../../shared/types'
+import type { LibraryFolder, LoudnessStats, ThemePref, UpdateStatus } from '../../../shared/types'
 import { plural } from '../format'
+import { askConfirm } from '../dialog'
 import { bumpLibraryVersion, useLibraryVersion } from '../library'
 import { useIpc } from '../useIpc'
+import { loudnessAnalyzer, setNormalizeEnabled, useNormalizeEnabled } from '../loudness'
+import { checkForUpdates, installUpdate, useUpdateStatus } from '../updates'
 
 type ScanProgress = EventContract['library:scanProgress']
 
@@ -81,12 +84,20 @@ export function SettingsView(): React.JSX.Element {
   }
 
   const onRemove = async (folder: LibraryFolder): Promise<void> => {
-    if (
-      !confirm(
-        `Hapus folder ini dari pustaka?\n${folder.path}\n\nLagu di dalamnya ikut hilang dari pustaka (file di disk tidak dihapus).`
-      )
-    )
-      return
+    const usage = await window.api.invoke('library:folderPlaylistUsage', { folderId: folder.id })
+    const ok = await askConfirm({
+      title: 'Hapus folder dari pustaka?',
+      message: 'Lagu di dalam folder ini ikut hilang dari pustaka. File di disk tidak dihapus.',
+      detail: folder.path,
+      warning:
+        usage.ok && usage.data.tracks > 0
+          ? `${plural(usage.data.tracks, 'lagu')} dari folder ini ada di ${plural(usage.data.playlists, 'playlist')} dan akan ikut hilang dari playlist tersebut.`
+          : undefined,
+      confirm: 'Hapus folder',
+      danger: true,
+      icon: 'folder'
+    })
+    if (!ok) return
     const r = await window.api.invoke('library:removeFolder', { folderId: folder.id })
     if (!r.ok) return setError(r.error.message)
     bumpLibraryVersion()
@@ -159,7 +170,163 @@ export function SettingsView(): React.JSX.Element {
           : 'Dipilih manual; pengaturan Windows diabaikan.'}
       </p>
 
-      <p className="muted small">Musicc {appVersion ? `v${appVersion}` : ''}</p>
+      <h2>Jendela</h2>
+      <CloseToTraySection onError={setError} />
+
+      <h2>Pemutaran</h2>
+      <NormalizeSection version={version} onError={setError} />
+
+      <h2>Pembaruan</h2>
+      <UpdateSection appVersion={appVersion} />
     </section>
+  )
+}
+
+function describeUpdate(u: UpdateStatus): string {
+  switch (u.state) {
+    case 'disabled':
+      return 'Pembaruan otomatis hanya aktif di Musicc yang dipasang lewat installer.'
+    case 'idle':
+      return 'Musicc memeriksa pembaruan otomatis saat dibuka.'
+    case 'checking':
+      return 'Memeriksa pembaruan…'
+    case 'none':
+      return 'Musicc sudah versi terbaru.'
+    case 'downloading':
+      return `Mengunduh versi ${u.version}… ${u.percent}%`
+    case 'ready':
+      return `Versi ${u.version} sudah diunduh. Dipasang saat Musicc ditutup, atau sekarang.`
+    case 'error':
+      return u.message
+  }
+}
+
+function UpdateSection({ appVersion }: { appVersion: string | null }): React.JSX.Element {
+  const u = useUpdateStatus()
+  return (
+    <div className="update-box" data-update-state={u.state}>
+      <div>
+        <strong>Musicc {appVersion ? `v${appVersion}` : ''}</strong>
+        <p className="muted small" role="status">
+          {describeUpdate(u)}
+        </p>
+      </div>
+      {u.state === 'ready' ? (
+        <button className="primary" onClick={installUpdate} data-action="install-update">
+          Mulai ulang &amp; perbarui
+        </button>
+      ) : (
+        u.state !== 'disabled' && (
+          <button
+            onClick={() => void checkForUpdates()}
+            disabled={u.state === 'checking' || u.state === 'downloading'}
+            data-action="check-update"
+          >
+            Periksa pembaruan
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+function describeLoudness(s: LoudnessStats): string {
+  if (s.total === 0) return 'Belum ada lagu.'
+  if (s.done >= s.total) {
+    return s.failed > 0
+      ? `Semua lagu sudah dianalisis (${plural(s.failed, 'lagu')} tidak bisa dibaca, diputar dengan volume asli).`
+      : 'Semua lagu sudah dianalisis.'
+  }
+  return `${s.done} / ${s.total} lagu dianalisis. Lagu yang belum dianalisis diputar dengan volume asli.`
+}
+
+/** Sakelar normalisasi volume + kemajuan analisis (normalisasi volume N4). */
+/** Tombol X: sembunyikan ke tray (musik tetap jalan) atau tutup Musicc. */
+function CloseToTraySection({ onError }: { onError: (msg: string) => void }): React.JSX.Element {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  useEffect(() => {
+    void window.api.invoke('settings:getCloseToTray').then((r) => r.ok && setEnabled(r.data))
+  }, [])
+
+  const onToggle = async (value: boolean): Promise<void> => {
+    const r = await window.api.invoke('settings:setCloseToTray', { enabled: value })
+    if (r.ok) setEnabled(r.data)
+    else onError(r.error.message)
+  }
+
+  return (
+    <>
+      <div className="theme-choice" role="group" aria-label="Tombol tutup jendela">
+        {[
+          { value: true, label: 'Sembunyikan ke tray' },
+          { value: false, label: 'Tutup Musicc' }
+        ].map((o) => (
+          <button
+            key={o.label}
+            className={enabled === o.value ? 'toggle on' : 'toggle'}
+            aria-pressed={enabled === o.value}
+            disabled={enabled === null}
+            onClick={() => void onToggle(o.value)}
+            data-close-to-tray={o.value ? 'on' : 'off'}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {enabled === false
+          ? 'Tombol X menutup Musicc dan musik berhenti.'
+          : 'Tombol X menyembunyikan jendela; musik tetap diputar. Buka lagi lewat ikon Musicc di dekat jam, atau klik kanan ikonnya → Keluar untuk menutup.'}
+      </p>
+    </>
+  )
+}
+
+function NormalizeSection({
+  version,
+  onError
+}: {
+  version: number
+  onError: (msg: string) => void
+}): React.JSX.Element {
+  const enabled = useNormalizeEnabled()
+  const [analyzed, setAnalyzed] = useState(0)
+  useEffect(() => loudnessAnalyzer.onAnalyzed(() => setAnalyzed((n) => n + 1)), [])
+  const stats = useIpc(() => window.api.invoke('loudness:stats'), 'loudness', version + analyzed)
+
+  const onToggle = (value: boolean): void => {
+    setNormalizeEnabled(value).catch((err: Error) => onError(err.message))
+  }
+
+  return (
+    <>
+      <div className="theme-choice" role="group" aria-label="Normalisasi volume">
+        {[
+          { value: true, label: 'Normalisasi aktif' },
+          { value: false, label: 'Mati' }
+        ].map((o) => (
+          <button
+            key={o.label}
+            className={enabled === o.value ? 'toggle on' : 'toggle'}
+            aria-pressed={enabled === o.value}
+            disabled={enabled === null}
+            onClick={() => onToggle(o.value)}
+            data-normalize={o.value ? 'on' : 'off'}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {enabled === false
+          ? 'Lagu diputar dengan volume aslinya.'
+          : 'Volume semua lagu disamakan, jadi tidak ada lagu yang tiba-tiba terlalu pelan atau keras. File lagu tidak diubah.'}
+      </p>
+      {enabled !== false && stats.data && (
+        <p className="muted small" data-loudness-stats>
+          {describeLoudness(stats.data)}
+        </p>
+      )}
+    </>
   )
 }

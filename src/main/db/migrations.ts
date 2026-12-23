@@ -73,5 +73,72 @@ export const MIGRATIONS: readonly Migration[] = [
         value TEXT NOT NULL
       );
     `
+  },
+  {
+    // M2 tahap 2.1 — rasional: docs/specs/M2-playlist.md
+    version: 2,
+    name: 'playlists',
+    up: /* sql */ `
+      CREATE TABLE playlists (
+        id         INTEGER PRIMARY KEY,
+        name       TEXT    NOT NULL,
+        name_norm  TEXT    NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      -- Satu lagu hanya sekali per playlist → (playlist_id, track_id) jadi kunci.
+      -- position 0..n-1 tanpa celah dijaga layanan; sengaja tidak UNIQUE supaya reorder mudah.
+      CREATE TABLE playlist_tracks (
+        playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+        track_id    INTEGER NOT NULL REFERENCES tracks(id)    ON DELETE CASCADE,
+        position    INTEGER NOT NULL,
+        added_at    INTEGER NOT NULL,
+        PRIMARY KEY (playlist_id, track_id)
+      ) WITHOUT ROWID;
+
+      CREATE INDEX idx_playlist_tracks_order ON playlist_tracks(playlist_id, position);
+      CREATE INDEX idx_playlist_tracks_track ON playlist_tracks(track_id);
+    `
+  },
+  {
+    // Favorit (di luar roadmap, 2026-12-21) — rasional: docs/specs/favorit.md
+    version: 3,
+    name: 'favorites',
+    up: /* sql */ `
+      CREATE TABLE favorites (
+        track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+        added_at INTEGER NOT NULL
+      );
+      CREATE INDEX idx_favorites_added ON favorites(added_at);
+    `
+  },
+  {
+    // Normalisasi volume (di luar roadmap) — docs/specs/normalisasi-volume.md
+    // loudness_ver NULL = belum dianalisis; ver terisi tapi lufs NULL = gagal / hening.
+    version: 4,
+    name: 'loudness',
+    up: /* sql */ `
+      ALTER TABLE tracks ADD COLUMN loudness_lufs REAL;
+      ALTER TABLE tracks ADD COLUMN loudness_peak REAL;
+      ALTER TABLE tracks ADD COLUMN loudness_ver  INTEGER;
+      CREATE INDEX idx_tracks_loudness_ver ON tracks(loudness_ver);
+    `
+  },
+  {
+    // Lagu dobel (di luar roadmap) — docs/specs/lagu-dobel.md
+    // Pasangan yang ditandai "Bukan dobel", disimpan per fingerprint (tetap berlaku walau file
+    // dipindah atau tag-nya diedit). fp_a < fp_b supaya satu pasangan hanya punya satu baris.
+    version: 5,
+    name: 'duplicate_ignores',
+    up: /* sql */ `
+      CREATE TABLE duplicate_ignores (
+        fp_a       TEXT    NOT NULL,
+        fp_b       TEXT    NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (fp_a, fp_b),
+        CHECK (fp_a < fp_b)
+      ) WITHOUT ROWID;
+    `
   }
 ]

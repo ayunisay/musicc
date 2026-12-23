@@ -22,6 +22,7 @@ import { navigate } from '../nav'
 import { useStore } from '../store'
 import { lyricsOpen, queueOpen } from '../ui'
 import { Cover } from './Cover'
+import { LikeButton } from './LikeButton'
 
 const REPEAT_LABEL = { off: 'Ulang: mati', all: 'Ulang: semua', one: 'Ulang: satu lagu' } as const
 
@@ -44,21 +45,14 @@ export function NowPlaying(): React.JSX.Element {
       <div className="np-track">
         {track ? (
           <>
-            <button
-              className="np-cover"
-              onClick={() =>
-                track.albumId !== null && navigate({ name: 'album', id: track.albumId })
-              }
-              disabled={track.albumId === null}
-              aria-label="Buka album"
-            >
+            <div className="np-cover">
               <Cover
                 albumId={track.albumId}
                 coverKey={track.coverKey}
                 size={52}
                 label={track.albumTitle ?? ''}
               />
-            </button>
+            </div>
             <div className="np-text">
               <strong className="np-title" title={track.title}>
                 {track.title}
@@ -71,6 +65,7 @@ export function NowPlaying(): React.JSX.Element {
               </button>
               {s.state === 'error' && <span className="np-error">{s.error}</span>}
             </div>
+            <LikeButton track={track} size={18} />
           </>
         ) : (
           <span className="muted">Pilih lagu untuk diputar</span>

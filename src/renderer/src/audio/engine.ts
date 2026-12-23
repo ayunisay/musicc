@@ -3,9 +3,12 @@ import { trackUrl } from '../../../shared/media'
 /**
  * Audio engine (tahap 0.5).
  *
- * Graf:  <audio> → MediaElementSource → fade → [slot DSP] → master → output
+ * Graf:  <audio> → MediaElementSource → fade → norm → [slot DSP] → master → output
  *
  * - `fade`   : diramp 0↔1 saat play/pause/seek/ganti lagu supaya tidak ada bunyi klik.
+ * - `norm`   : gain per lagu dari normalisasi volume (docs/specs/normalisasi-volume.md). Diatur
+ *              saat lagu dimuat (fade masih 0, jadi tanpa lompatan), atau dihaluskan bila berubah
+ *              saat diputar (sakelar diubah / analisis lagu aktif baru selesai).
  * - slot DSP : `dspIn → dspOut`, sekarang pass-through. EQ (M3) disisipkan lewat `insertDsp()`.
  * - `master` : volume pengguna (kurva kuadrat supaya terasa linear di telinga).
  *
@@ -43,6 +46,8 @@ export class AudioEngine {
   private readonly el: HTMLAudioElement
   private ctx: AudioContext | null = null
   private fade: GainNode | null = null
+  private norm: GainNode | null = null
+  private gainFor: (trackId: number) => Promise<number> = async () => 1
   private master: GainNode | null = null
   private dspIn: GainNode | null = null
   private dspOut: GainNode | null = null
@@ -119,6 +124,7 @@ export class AudioEngine {
     const ctx = new AudioContext()
     const source = ctx.createMediaElementSource(this.el)
     this.fade = ctx.createGain()
+    this.norm = ctx.createGain()
     this.dspIn = ctx.createGain()
     this.dspOut = ctx.createGain()
     this.master = ctx.createGain()
@@ -126,12 +132,32 @@ export class AudioEngine {
     this.master.gain.value = volumeToGain(this.snap.volume)
 
     source.connect(this.fade)
-    this.fade.connect(this.dspIn)
+    this.fade.connect(this.norm)
+    this.norm.connect(this.dspIn)
     this.dspIn.connect(this.dspOut) // pass-through sampai EQ disisipkan
     this.dspOut.connect(this.master)
     this.master.connect(ctx.destination)
     this.ctx = ctx
     return ctx
+  }
+
+  /** Sumber gain normalisasi per lagu; dipanggil setiap lagu dimuat. Gagal → 1. */
+  setGainResolver(fn: (trackId: number) => Promise<number>): void {
+    this.gainFor = fn
+  }
+
+  /** Ubah gain lagu yang sedang dimuat, dihaluskan ±0,1 dtk supaya tidak terasa melompat. */
+  setTrackGain(gain: number): void {
+    if (!this.ctx || !this.norm || !Number.isFinite(gain)) return
+    const g = this.norm.gain
+    g.cancelScheduledValues(this.ctx.currentTime)
+    g.setTargetAtTime(gain, this.ctx.currentTime, 0.1)
+    this.el.dataset.gain = gain.toFixed(4) // terlihat di DevTools (debugging / uji jalan)
+  }
+
+  /** Gain normalisasi saat ini (untuk debugging / uji jalan). */
+  get trackGain(): number {
+    return this.norm?.gain.value ?? 1
   }
 
   /** Sisipkan rantai DSP (mis. EQ) di slot: dspIn → input … output → dspOut. */
@@ -194,6 +220,13 @@ export class AudioEngine {
       if (!this.el.paused) await this.rampFade(0, FADE_S)
       this.el.pause()
       this.set({ state: 'loading', trackId, currentTime: 0, duration: 0, error: null })
+      // Fade sudah 0: gain lagu baru dipasang langsung, tanpa lompatan yang terdengar.
+      const gain = await this.gainFor(trackId).catch(() => 1)
+      const ctx = this.ensureGraph()
+      this.norm!.gain.cancelScheduledValues(ctx.currentTime)
+      const g = Number.isFinite(gain) ? gain : 1
+      this.norm!.gain.setValueAtTime(g, ctx.currentTime)
+      this.el.dataset.gain = g.toFixed(4)
       this.el.src = trackUrl(trackId)
       this.el.load()
       if (startAt > 0) {

@@ -18,12 +18,17 @@ export interface QueueItem {
   trackId: number
 }
 
-export type QueueSourceKind = 'library' | 'album' | 'artist' | 'playlist' | 'search'
+export type QueueSourceKind = 'library' | 'album' | 'artist' | 'playlist' | 'liked' | 'search'
 
 export interface QueueSource {
   kind: QueueSourceKind
   id?: number
   label: string
+  /**
+   * true = antrean masih mengikuti sumbernya (M2 2.3: playlist yang diedit ikut mengubah
+   * antrean, lihat syncWithSource). Edit antrean manual memutus tautan ini (unlink).
+   */
+  live?: boolean
 }
 
 export interface QueueState {
@@ -238,7 +243,8 @@ export function remove(s: QueueState, uid: string): QueueState {
   const items = s.items.filter((_, k) => k !== i)
   const unshuffled = s.unshuffled?.filter((u) => u !== uid) ?? null
   if (items.length === 0) {
-    return { ...s, items, index: -1, detached: s.index === i && !s.detached, unshuffled }
+    // Lagu aktif tetap "terlepas" bila ia yang dihapus, atau memang sudah terlepas sebelumnya.
+    return { ...s, items, index: -1, detached: s.detached || s.index === i, unshuffled }
   }
 
   let { index, detached } = s
@@ -275,6 +281,73 @@ export function clearUpcoming(s: QueueState): QueueState {
   const cur = currentItem(s)
   if (!cur) return { ...EMPTY_QUEUE, shuffle: s.shuffle, repeat: s.repeat }
   return { ...s, items: [cur], index: 0, unshuffled: s.shuffle ? [cur.uid] : null }
+}
+
+// ---------------------------------------------------------------- tautan ke sumber (M2 2.3)
+
+/** Putus tautan ke sumber (dipanggil saat pengguna menyunting antrean sendiri). */
+export function unlink(s: QueueState): QueueState {
+  return s.source?.live ? { ...s, source: { ...s.source, live: false } } : s
+}
+
+/**
+ * Menyesuaikan antrean dengan isi terbaru sumbernya (playlist). `trackIds` = lagu sumber yang
+ * bisa diputar, urut posisi. Item yang lagunya masih ada mempertahankan uid-nya. Lagu aktif tidak
+ * pernah terputus: kalau dihapus dari sumber, ia selesai diputar sebagai `detached`.
+ *
+ * - Acak mati: antrean = urutan sumber yang baru; lagu berikutnya = lagu sesudah lagu aktif.
+ *   (Lagu yang dipindah ke atas lagu aktif tetap ada di antrean, diputar lagi saat repeat-all.)
+ * - Acak hidup: yang dihapus hilang, lagu baru disisipkan acak di antara lagu berikutnya, urutan
+ *   baru hanya disimpan di `unshuffled` (dipakai saat acak dimatikan).
+ *
+ * Mengandaikan tiap lagu paling banyak sekali di antrean, yang dijamin karena satu lagu paling
+ * banyak sekali per playlist dan antrean yang disunting manual sudah tidak tertaut.
+ */
+export function syncWithSource(
+  s: QueueState,
+  trackIds: readonly number[],
+  rng: Rng = Math.random
+): QueueState {
+  const desired = [...new Set(trackIds)].slice(0, MAX_QUEUE_ITEMS)
+  const wanted = new Set(desired)
+  const gone = new Set(s.items.filter((i) => !wanted.has(i.trackId)).map((i) => i.trackId))
+  let st = gone.size > 0 ? removeTracks(s, gone) : s
+
+  const byTrack = new Map(st.items.map((i) => [i.trackId, i]))
+  const fresh = desired.filter((id) => !byTrack.has(id))
+
+  if (st.shuffle) {
+    const added = makeItems(fresh)
+    const items = st.items.slice()
+    for (const it of added) {
+      const pos = st.index + 1 + Math.floor(rng() * (items.length - st.index))
+      items.splice(pos, 0, it)
+    }
+    for (const it of added) byTrack.set(it.trackId, it)
+    const unshuffled = desired.map((id) => byTrack.get(id)!.uid)
+    return { ...st, items, unshuffled }
+  }
+
+  const items = desired.map((id) => byTrack.get(id) ?? { uid: newUid(), trackId: id })
+  const pos = new Map(items.map((it, i) => [it.uid, i]))
+  let index: number
+  if (st.index < 0 && !st.detached) {
+    index = -1 // antrean belum mulai
+  } else if (!st.detached) {
+    index = pos.get(st.items[st.index].uid)!
+  } else {
+    // Lagu aktif sudah tidak ada di antrean: letakkan celah sebelum lagu yang tadinya
+    // menyusul, supaya "berikutnya" tetap ke lagu itu.
+    const after = st.items.slice(st.index + 1).find((it) => pos.has(it.uid))
+    index = (after ? pos.get(after.uid)! : items.length) - 1
+  }
+  st = { ...st, items, index, unshuffled: null }
+  return st
+}
+
+/** Ganti label sumber (mis. playlist diganti nama). */
+export function relabelSource(s: QueueState, label: string): QueueState {
+  return s.source && s.source.label !== label ? { ...s, source: { ...s.source, label } } : s
 }
 
 // ---------------------------------------------------------------- mode
@@ -314,7 +387,14 @@ export interface QueueSnapshot {
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
-const SOURCE_KINDS: readonly string[] = ['library', 'album', 'artist', 'playlist', 'search']
+const SOURCE_KINDS: readonly string[] = [
+  'library',
+  'album',
+  'artist',
+  'playlist',
+  'liked',
+  'search'
+]
 
 /**
  * Memvalidasi snapshot dari penyimpanan / IPC. Mengembalikan null bila bentuknya tidak valid.
@@ -354,10 +434,12 @@ export function parseQueueSnapshot(v: unknown): QueueSnapshot | null {
     if (!isObj(src) || !SOURCE_KINDS.includes(src.kind as string) || typeof src.label !== 'string')
       return null
     if (src.id !== undefined && !Number.isSafeInteger(src.id)) return null
+    if (src.live !== undefined && typeof src.live !== 'boolean') return null
     source = {
       kind: src.kind as QueueSourceKind,
       label: src.label.slice(0, 200),
-      ...(src.id !== undefined ? { id: src.id as number } : {})
+      ...(src.id !== undefined ? { id: src.id as number } : {}),
+      ...(src.live !== undefined ? { live: src.live } : {})
     }
   }
 

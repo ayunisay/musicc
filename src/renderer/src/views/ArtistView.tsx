@@ -1,11 +1,12 @@
-import { Play, Shuffle } from 'lucide-react'
+import { ListPlus, Play, Shuffle } from 'lucide-react'
 import { Cover } from '../components/Cover'
 import { TrackList } from '../components/TrackList'
 import { plural } from '../format'
 import { useLibraryVersion } from '../library'
+import { openMenuBelow } from '../menu'
 import { playList, shuffleList } from '../play'
+import { playlistEntries } from '../trackMenu'
 import { useIpc } from '../useIpc'
-import { AlbumGrid } from './AlbumsView'
 
 export function ArtistView({ id }: { id: number }): React.JSX.Element {
   const version = useLibraryVersion()
@@ -17,7 +18,7 @@ export function ArtistView({ id }: { id: number }): React.JSX.Element {
   if (error) return <p className="view error">{error}</p>
   if (!data) return <section className="view" />
 
-  const { artist: a, albums, tracks } = data
+  const { artist: a, tracks } = data
   const source = { kind: 'artist' as const, id: a.id, label: a.name }
   return (
     <section className="view view-scroll" aria-label={`Artis ${a.name}`}>
@@ -26,9 +27,7 @@ export function ArtistView({ id }: { id: number }): React.JSX.Element {
         <div className="detail-info">
           <span className="muted kicker">Artis</span>
           <h1>{a.name}</h1>
-          <p className="muted">
-            {plural(a.albumCount, 'album')} · {plural(a.trackCount, 'lagu')}
-          </p>
+          <p className="muted">{plural(a.trackCount, 'lagu')}</p>
           <div className="actions">
             <button
               className="primary"
@@ -45,22 +44,23 @@ export function ArtistView({ id }: { id: number }): React.JSX.Element {
             >
               <Shuffle size={16} aria-hidden /> Acak
             </button>
+            <button
+              onClick={(e) => openMenuBelow(e.currentTarget, playlistEntries(tracks))}
+              disabled={tracks.length === 0}
+              aria-haspopup="menu"
+              data-action="add-to-playlist"
+            >
+              <ListPlus size={16} aria-hidden /> Tambah ke playlist
+            </button>
           </div>
         </div>
       </header>
-      {albums.length > 0 && (
-        <>
-          <h2 className="section-title">Album</h2>
-          <AlbumGrid albums={albums} />
-        </>
-      )}
       {tracks.length > 0 && (
         <>
           <h2 className="section-title">Lagu</h2>
           <TrackList
             tracks={tracks}
             numbering="index"
-            showAlbum
             onPlay={(i) => playList(tracks, i, source)}
           />
         </>

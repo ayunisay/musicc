@@ -11,9 +11,13 @@ import {
   parseQueueSnapshot,
   prev,
   remove,
+  relabelSource,
   removeTracks,
   setQueue,
   setShuffle,
+  syncWithSource,
+  unlink,
+  upcoming,
   type QueueState,
   type Rng
 } from '../src/shared/queue'
@@ -257,5 +261,140 @@ describe('parseQueueSnapshot', () => {
     const r = parseQueueSnapshot({ version: 1, state, positionSec: -3 })
     expect(r?.state.index).toBe(1)
     expect(r?.positionSec).toBe(0)
+  })
+})
+
+describe('syncWithSource (M2 2.3)', () => {
+  const src = { kind: 'playlist' as const, id: 7, label: 'Kerja', live: true }
+  /** Antrean playlist [1..n] mulai di indeks `start`. */
+  const pq = (n: number, start: number, base: Partial<QueueState> = {}): QueueState =>
+    setQueue(
+      { ...EMPTY_QUEUE, ...base },
+      Array.from({ length: n }, (_, i) => i + 1),
+      start,
+      src,
+      seeded(1)
+    ).state
+  const uidOf = (s: QueueState, track: number): string | undefined =>
+    s.items.find((i) => i.trackId === track)?.uid
+  const order = (s: QueueState): number[] => {
+    const byUid = new Map(s.items.map((i) => [i.uid, i.trackId]))
+    return (s.unshuffled ?? []).map((u) => byUid.get(u)!)
+  }
+
+  it('tidak ada perubahan → antrean sama, uid tetap', () => {
+    const s = pq(4, 1)
+    const r = syncWithSource(s, [1, 2, 3, 4])
+    expect(ids(r)).toEqual([1, 2, 3, 4])
+    expect(r.items.map((i) => i.uid)).toEqual(s.items.map((i) => i.uid))
+    expect(cur(r)).toBe(2)
+  })
+
+  it('lagu (bukan aktif) dihapus dari playlist → hilang dari antrean', () => {
+    const r = syncWithSource(pq(5, 1), [1, 2, 3, 5])
+    expect(ids(r)).toEqual([1, 2, 3, 5])
+    expect(cur(r)).toBe(2)
+    expect(next(r, false).play?.trackId).toBe(3)
+  })
+
+  it('lagu aktif dihapus → tetap selesai diputar (detached), lalu lanjut ke lagu sesudahnya', () => {
+    const r = syncWithSource(pq(5, 2), [1, 2, 4, 5])
+    expect(r.detached).toBe(true)
+    expect(ids(r)).toEqual([1, 2, 4, 5])
+    expect(next(r, true).play?.trackId).toBe(4)
+    expect(prev(r, 0).play?.trackId).toBe(2)
+  })
+
+  it('lagu aktif dihapus bersama lagu sesudahnya → lanjut ke lagu berikutnya yang masih ada', () => {
+    const r = syncWithSource(pq(5, 1), [1, 5]) // aktif 2 dihapus bersama 3 & 4
+    expect(r.detached).toBe(true)
+    expect(next(r, true).play?.trackId).toBe(5)
+  })
+
+  it('lagu aktif = lagu terakhir lalu dihapus → antrean selesai sesudahnya', () => {
+    const r = syncWithSource(pq(3, 2), [1, 2])
+    expect(r.detached).toBe(true)
+    expect(next(r, true).play).toBeNull()
+  })
+
+  it('semua lagu dihapus → antrean kosong, lagu aktif tetap selesai', () => {
+    const r = syncWithSource(pq(3, 1), [])
+    expect(r.items).toEqual([])
+    expect(r.detached).toBe(true)
+    expect(next(r, true).play).toBeNull()
+  })
+
+  it('acak mati: lagu baru masuk di akhir (sesuai posisi playlist)', () => {
+    const r = syncWithSource(pq(3, 0), [1, 2, 3, 9])
+    expect(ids(r)).toEqual([1, 2, 3, 9])
+    expect(cur(r)).toBe(1)
+  })
+
+  it('acak mati: urutan baru → lagu berikutnya mengikuti, lagu aktif tetap, tidak ada yang hilang', () => {
+    const s = pq(5, 2) // aktif: 3
+    const r = syncWithSource(s, [5, 1, 3, 2, 4])
+    expect(ids(r)).toEqual([5, 1, 3, 2, 4])
+    expect(cur(r)).toBe(3)
+    expect(uidOf(r, 3)).toBe(uidOf(s, 3))
+    expect(upcoming(r).map((i) => i.trackId)).toEqual([2, 4])
+    // Lagu yang dipindah ke atas lagu aktif tetap diputar saat repeat-all berputar.
+    expect(ids(r)).toContain(5)
+  })
+
+  it('antrean belum mulai (index -1) tetap belum mulai', () => {
+    const s = { ...pq(3, 0), index: -1 }
+    const r = syncWithSource(s, [3, 1, 2])
+    expect(r.index).toBe(-1)
+    expect(r.detached).toBe(false)
+    expect(ids(r)).toEqual([3, 1, 2])
+  })
+
+  it('acak hidup: lagu baru disisipkan di antara lagu berikutnya, bukan di riwayat', () => {
+    const s = next(pq(6, 0, { shuffle: true }), false).state // sudah putar 2 lagu
+    const history = s.items.slice(0, s.index + 1).map((i) => i.uid)
+    const r = syncWithSource(s, [1, 2, 3, 4, 5, 6, 20, 21], seeded(9))
+    expect(r.items.slice(0, r.index + 1).map((i) => i.uid)).toEqual(history)
+    expect(upcoming(r).map((i) => i.trackId)).toEqual(expect.arrayContaining([20, 21]))
+    expect(r.items).toHaveLength(8)
+    expect(order(r)).toEqual([1, 2, 3, 4, 5, 6, 20, 21])
+  })
+
+  it('acak hidup: urutan baru hanya mengubah urutan asli; acak dimatikan → ikut urutan baru', () => {
+    const s = pq(5, 0, { shuffle: true })
+    const r = syncWithSource(s, [5, 4, 3, 2, 1])
+    expect(ids(r)).toEqual(ids(s))
+    expect(order(r)).toEqual([5, 4, 3, 2, 1])
+    expect(ids(setShuffle(r, false))).toEqual([5, 4, 3, 2, 1])
+  })
+
+  it('acak hidup: lagu dihapus → hilang dari antrean & urutan asli, lagu aktif tetap', () => {
+    const s = pq(5, 0, { shuffle: true })
+    const active = cur(s)!
+    const drop = [1, 2, 3, 4, 5].find((t) => t !== active)!
+    const desired = [1, 2, 3, 4, 5].filter((t) => t !== drop)
+    const r = syncWithSource(s, desired)
+    expect(ids(r)).not.toContain(drop)
+    expect(cur(r)).toBe(active)
+    expect(order(r)).toEqual(desired)
+  })
+
+  it('id dobel di input diabaikan', () => {
+    expect(ids(syncWithSource(pq(2, 0), [1, 2, 2, 1]))).toEqual([1, 2])
+  })
+
+  it('relabelSource & unlink', () => {
+    const s = pq(2, 0)
+    expect(relabelSource(s, 'Santai').source).toEqual({ ...src, label: 'Santai' })
+    expect(unlink(s).source).toEqual({ ...src, live: false })
+    const l = unlink(s)
+    expect(unlink(l)).toBe(l)
+    expect(unlink(q(2)).source).toEqual(lib) // sumber tanpa tautan tidak diubah
+  })
+
+  it('snapshot menyimpan tanda live', () => {
+    const snap = { version: 1 as const, state: pq(3, 1), positionSec: 0 }
+    expect(parseQueueSnapshot(JSON.parse(JSON.stringify(snap)))?.state.source).toEqual(src)
+    const bad = { ...snap, state: { ...snap.state, source: { ...src, live: 'ya' } } }
+    expect(parseQueueSnapshot(bad)).toBeNull()
   })
 })

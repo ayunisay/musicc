@@ -1,0 +1,58 @@
+# Rilis otomatis: push tag v<versi> (misal v1.0.1) → GitHub membuat installer Windows dan
+# mengunggah musicc-<versi>-setup.exe, .blockmap, dan latest.yml ke rilis dengan tag itu.
+# Langkah lengkap ada di docs/specs/M4-rilis.md.
+name: Rilis
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # membuat rilis dan mengunggah file
+
+concurrency:
+  group: rilis-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Pastikan tag sama dengan versi di package.json
+        shell: bash
+        run: |
+          versi="v$(node -p "require('./package.json').version")"
+          if [ "$versi" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME tidak sama dengan versi package.json ($versi). Naikkan versi dulu, commit, lalu buat tag yang sama."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Typecheck, lint, tes
+        run: npm run check
+
+      - name: Build
+        run: npx electron-vite build
+
+      - name: Buat installer
+        run: npx electron-builder --win --publish never
+
+      # Rilis dibuat sekali dengan gh, bukan lewat --publish always: pada v1.0.1 electron-builder
+      # membuat DUA rilis bertag sama sekaligus dan berkasnya terpecah di keduanya.
+      - name: Terbitkan rilis
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/musicc-*-setup.exe dist/musicc-*-setup.exe.blockmap dist/latest.yml \
+            --title "Musicc ${GITHUB_REF_NAME#v}" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

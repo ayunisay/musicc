@@ -24,11 +24,11 @@ export interface TrackRow {
   durationMs: number | null
   fileName: string
   status: TrackStatus
-  /** coverKey album lagu ini (lihat AlbumRow.coverKey). */
+  /** Nama file thumbnail cover album lagu ini (juga cache-buster URL); null = tanpa cover. */
   coverKey: string | null
 }
 
-export const TRACK_SORTS = ['title', 'artist', 'album', 'addedAt', 'duration'] as const
+export const TRACK_SORTS = ['title', 'artist', 'addedAt', 'duration'] as const
 export type TrackSort = (typeof TRACK_SORTS)[number]
 
 export interface TrackListQuery {
@@ -39,26 +39,28 @@ export interface TrackListQuery {
   status?: TrackStatus // default: semua
 }
 
-export interface AlbumRow {
+/** Playlist buatan pengguna (M2). Jumlah & durasi mencakup lagu yang filenya hilang. */
+export interface PlaylistRow {
   id: number
-  title: string
-  artistId: number // album artist
-  artistName: string
-  year: number | null
+  name: string
   trackCount: number
   durationMs: number
-  /** Nama file thumbnail (juga dipakai sebagai cache-buster URL); null = tanpa cover. */
-  coverKey: string | null
+  createdAt: number
+  updatedAt: number
 }
 
-export const ALBUM_SORTS = ['title', 'artist', 'year'] as const
-export type AlbumSort = (typeof ALBUM_SORTS)[number]
+/** Batas jumlah lagu per permintaan favorites:set (sama dengan MAX_QUEUE_ITEMS). */
+export const MAX_FAVORITE_BATCH = 20_000
+
+/** Batas jumlah lagu per playlist (sama dengan MAX_QUEUE_ITEMS). */
+export const MAX_PLAYLIST_TRACKS = 20_000
+/** Batas panjang nama playlist (karakter, setelah dirapikan). */
+export const MAX_PLAYLIST_NAME = 200
 
 export interface ArtistRow {
   id: number
   name: string
   trackCount: number
-  albumCount: number
   /** Cover salah satu albumnya, untuk avatar di daftar artis. */
   coverAlbumId: number | null
   coverKey: string | null
@@ -78,4 +80,66 @@ export interface Lyrics {
   source: 'lrc' | 'txt' | 'embedded'
   synced: boolean
   lines: LyricLine[]
+}
+
+/** Status pembaruan otomatis (M4). 'disabled' = bukan app terpasang (mis. saat dev). */
+export type UpdateStatus =
+  | { state: 'disabled' }
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'none'; checkedAt: number }
+  | { state: 'downloading'; version: string; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'error'; message: string }
+
+/** Normalisasi volume: lagu yang perlu dianalisis (fingerprint dikirim balik saat menyimpan). */
+export interface LoudnessPending {
+  id: number
+  fingerprint: string
+  /** Untuk memilih sample rate dekode / melewati lagu yang sangat panjang. */
+  durationMs: number | null
+}
+
+/** Hasil analisis satu lagu; null = belum / gagal dianalisis. */
+export interface LoudnessInfo {
+  lufs: number | null
+  peak: number | null
+}
+
+export interface LoudnessStats {
+  /** Lagu berstatus ok. */
+  total: number
+  /** Sudah dianalisis dengan versi algoritma sekarang (termasuk yang gagal). */
+  done: number
+  failed: number
+}
+
+/** Status pemutaran untuk tooltip + menu ikon tray. */
+export interface TrayPlayback {
+  title: string
+  artist: string
+  playing: boolean
+  hasTrack: boolean
+}
+
+/** Perintah dari menu ikon tray ke pemutar. */
+export type TrayCommand = 'toggle' | 'next' | 'prev'
+
+/** Satu salinan di kelompok lagu dobel. */
+export interface DuplicateTrack extends TrackRow {
+  /** Folder tempat file berada. */
+  folder: string
+  bitrate: number | null
+  fileSize: number
+  /** Dipakai di berapa playlist. */
+  playlistCount: number
+  liked: boolean
+  /** Salinan yang disarankan disimpan (bitrate tertinggi). */
+  keep: boolean
+}
+
+/** exact = isi audio identik; similar = judul + artis sama, durasi selisih ≤ 3 detik. */
+export interface DuplicateGroup {
+  kind: 'exact' | 'similar'
+  tracks: DuplicateTrack[]
 }

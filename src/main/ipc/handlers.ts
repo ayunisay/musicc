@@ -1,14 +1,46 @@
-import { app, BrowserWindow, dialog, nativeTheme } from 'electron'
+import { existsSync } from 'fs'
+import { app, BrowserWindow, dialog, nativeTheme, shell } from 'electron'
 import type { DB } from '../db/connection'
 import { AppError } from '../errors'
 import type { LibraryScanner } from '../scanner/manager'
-import { addFolder, listFolders, removeFolder } from '../services/library'
+import { addFolder, folderPlaylistUsage, listFolders, removeFolder } from '../services/library'
 import { loadQueue, saveQueue } from '../services/queue'
 import { getTheme, setTheme } from '../services/theme'
 import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
-import { getAlbum, getArtist, listAlbums, listArtists } from '../services/albums'
-import { getTracks, listTrackIds, listTracks } from '../services/tracks'
+import { getArtist, listArtists } from '../services/artists'
+import { listFavoriteIds, listFavorites, setFavorites } from '../services/favorites'
+import {
+  getLoudness,
+  getNormalize,
+  listPendingLoudness,
+  loudnessStats,
+  saveLoudness,
+  setNormalize
+} from '../services/loudness'
+import { checkForUpdates, getUpdateStatus, installUpdate } from '../updater'
+import { getCloseToTray, parseTrayPlayback, setCloseToTray } from '../services/tray'
+import { setTrayPlayback } from '../tray'
+import {
+  countDuplicates,
+  forgetTrashed,
+  ignoreDuplicates,
+  listDuplicates,
+  planTrash
+} from '../services/duplicates'
+import { getTrackPath, getTracks, listTrackIds, listTracks } from '../services/tracks'
+import {
+  addPlaylistTracks,
+  createPlaylist,
+  deletePlaylist,
+  duplicatePlaylist,
+  getPlaylist,
+  listPlaylistTrackIds,
+  listPlaylists,
+  removePlaylistTracks,
+  renamePlaylist,
+  reorderPlaylist
+} from '../services/playlists'
 import { requireInt, requireRecord } from '../services/validate'
 import { broadcast, handle } from './register'
 
@@ -34,7 +66,7 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('library:removeFolder', async (req) => {
     const folderId = requireInt(requireRecord(req, 'req').folderId, 'folderId', 1)
     await scanner.removeFolder(folderId)
-    const { removedTrackIds } = removeFolder(db, { folderId })
+    const { removedTrackIds, changedPlaylistIds } = removeFolder(db, { folderId })
     if (removedTrackIds.length > 0) {
       broadcast('library:changed', {
         added: [],
@@ -43,7 +75,11 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
         removed: removedTrackIds
       })
     }
+    for (const playlistId of changedPlaylistIds) broadcast('playlist:changed', { playlistId })
+    broadcast('favorites:changed', {}) // lagu folder itu ikut hilang dari favorit (cascade)
   })
+
+  handle('library:folderPlaylistUsage', (req) => folderPlaylistUsage(db, req))
 
   handle('library:rescan', (req) => {
     const raw = requireRecord(req, 'req').folderId
@@ -61,9 +97,12 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('tracks:list', (req) => listTracks(db, req))
   handle('tracks:getMany', (req) => getTracks(db, req))
   handle('tracks:ids', (req) => listTrackIds(db, req))
+  handle('tracks:reveal', (req) => {
+    const path = getTrackPath(db, req)
+    if (!existsSync(path)) throw new AppError('NOT_FOUND', 'File lagu tidak ditemukan di disk')
+    shell.showItemInFolder(path)
+  })
 
-  handle('albums:list', (req) => listAlbums(db, req))
-  handle('albums:get', (req) => getAlbum(db, req))
   handle('artists:list', () => listArtists(db))
   handle('artists:get', (req) => getArtist(db, req))
 
@@ -72,10 +111,90 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
 
   handle('lyrics:get', (req) => getLyrics(db, req, readEmbeddedLyrics))
 
+  handle('playlist:list', () => listPlaylists(db))
+  handle('playlist:get', (req) => getPlaylist(db, req))
+  handle('playlist:ids', (req) => listPlaylistTrackIds(db, req))
+  handle('playlist:create', (req) => {
+    const playlist = createPlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: playlist.id })
+    return playlist
+  })
+  handle('playlist:rename', (req) => {
+    const playlist = renamePlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: playlist.id })
+    return playlist
+  })
+  handle('playlist:delete', (req) => {
+    deletePlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: req.playlistId, deleted: true })
+  })
+  handle('playlist:duplicate', (req) => {
+    const playlist = duplicatePlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: playlist.id })
+    return playlist
+  })
+  handle('playlist:addTracks', (req) => {
+    const res = addPlaylistTracks(db, req)
+    if (res.added > 0) broadcast('playlist:changed', { playlistId: req.playlistId })
+    return res
+  })
+  handle('playlist:removeTracks', (req) => {
+    removePlaylistTracks(db, req)
+    broadcast('playlist:changed', { playlistId: req.playlistId })
+  })
+  handle('playlist:reorder', (req) => {
+    reorderPlaylist(db, req)
+    broadcast('playlist:changed', { playlistId: req.playlistId })
+  })
+
+  handle('favorites:ids', (req) => listFavoriteIds(db, req))
+  handle('favorites:list', () => listFavorites(db))
+  handle('favorites:set', (req) => {
+    const res = setFavorites(db, req)
+    if (res.changed > 0) broadcast('favorites:changed', {})
+    return res
+  })
+
+  handle('loudness:pending', (req) => listPendingLoudness(db, req))
+  handle('loudness:save', (req) => saveLoudness(db, req))
+  handle('loudness:get', (req) => getLoudness(db, req))
+  handle('loudness:stats', () => loudnessStats(db))
+
+  handle('update:status', () => getUpdateStatus())
+  handle('update:check', () => checkForUpdates())
+  handle('update:install', () => installUpdate())
+
   handle('settings:getTheme', () => getTheme(db))
   handle('settings:setTheme', (req) => {
     const theme = setTheme(db, req)
     nativeTheme.themeSource = theme // prefers-color-scheme di renderer ikut berubah
     return theme
+  })
+  handle('settings:getNormalize', () => getNormalize(db))
+  handle('settings:setNormalize', (req) => setNormalize(db, req))
+  handle('settings:getCloseToTray', () => getCloseToTray(db))
+  handle('settings:setCloseToTray', (req) => setCloseToTray(db, req))
+  handle('tray:setPlayback', (req) => setTrayPlayback(parseTrayPlayback(req)))
+
+  handle('duplicates:list', () => listDuplicates(db))
+  handle('duplicates:count', () => countDuplicates(db))
+  handle('duplicates:ignore', (req) => ignoreDuplicates(db, req))
+  handle('duplicates:trash', async (req) => {
+    const plan = planTrash(db, req)
+    // File dulu: kalau gagal dibuang, pustaka tidak diubah.
+    if (existsSync(plan.path)) {
+      try {
+        await shell.trashItem(plan.path)
+      } catch (err) {
+        throw new AppError(
+          'IO_ERROR',
+          `File tidak bisa dipindah ke Recycle Bin: ${err instanceof Error ? err.message : String(err)}`
+        )
+      }
+    }
+    const { changedPlaylistIds, favoritesChanged } = forgetTrashed(db, plan)
+    broadcast('library:changed', { added: [], updated: [], missing: [], removed: [plan.trackId] })
+    for (const playlistId of changedPlaylistIds) broadcast('playlist:changed', { playlistId })
+    if (favoritesChanged) broadcast('favorites:changed', {})
   })
 }

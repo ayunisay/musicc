@@ -21,7 +21,9 @@ Added on 2026-12-17 outside the roadmap, at the user's request (commits `9c80cd4
 - Automatic title tidying: `src/main/scanner/filename.ts` (`tidyTrack`) runs during scan. `services/tidyTitles.ts` handles old tracks once per `TITLE_RULES_VERSION` (now 2). It cleans titles taken from YouTube rips and filenames, and never touches clean tags.
 - Lyrics: `lyrics:get` reads `<song>.lrc`, then `<song>.txt`, then embedded tags. There is a lyrics panel (mic button). Romanisation is basic: Hangul fully, Japanese kana only, kanji left as is. The user picked romanisation-only display, with a toggle for the original script. I must never type lyrics myself; the user supplies the .lrc files.
 - Icons switched from emoji to `lucide-react`. The app icon is the user's hamster photo, cropped and rounded, in `build/` and `resources/`. The window icon now shows on Windows too.
-- Shortcuts on the Desktop and in the Start Menu run `node_modules\electron\dist\electron.exe .` from the project folder. **After code changes, run `npx electron-vite build`**, or the shortcut keeps opening the old build.
+- (Until 2026-12-21) shortcuts ran `electron.exe .` from the project folder; replaced by the installed app (see M4 below).
+
+On 2026-12-21 the 0.7 DoD was checked off in `docs/specs/M0-0.7-ui.md` (with measurements), 0.7 got its ✅ in `docs/ROADMAP.md`, and the off-roadmap features are recorded in the spec's "Tambahan di luar lingkup" section. For the theme and Play all/Shuffle items only code evidence exists; no run results were recorded.
 
 Still open:
 

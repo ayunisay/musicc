@@ -8,6 +8,7 @@ export type View =
   | { name: 'playlist'; id: number }
   | { name: 'liked' }
   | { name: 'duplicates' }
+  | { name: 'recap' }
   | { name: 'settings' }
 
 const MAX_HISTORY = 50

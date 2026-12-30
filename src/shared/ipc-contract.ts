@@ -17,6 +17,7 @@ import type {
   Lyrics,
   PlaylistRow,
   TrackListQuery,
+  Recap,
   ThemePref,
   TrackRow,
   TrackSort,
@@ -120,6 +121,12 @@ export interface InvokeContract {
   'loudness:get': { req: { trackId: number }; res: LoudnessInfo }
   'loudness:stats': { req: void; res: LoudnessStats }
 
+  /** Lagu sudah cukup lama didengar → catat satu putaran. */
+  'plays:start': { req: { trackId: number; listenedMs: number }; res: { playId: number } }
+  'plays:update': { req: { playId: number; listenedMs: number }; res: void }
+  /** Rentang [from, to) dalam epoch ms. */
+  'recap:get': { req: { from: number; to: number }; res: Recap }
+
   /** Status pembaruan otomatis saat ini. */
   'update:status': { req: void; res: UpdateStatus }
   /** Periksa pembaruan sekarang (unduh otomatis bila ada). */
@@ -221,6 +228,9 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'loudness:save': true,
   'loudness:get': true,
   'loudness:stats': true,
+  'plays:start': true,
+  'plays:update': true,
+  'recap:get': true,
   'update:status': true,
   'update:check': true,
   'update:install': true,

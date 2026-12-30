@@ -41,6 +41,7 @@ import {
   renamePlaylist,
   reorderPlaylist
 } from '../services/playlists'
+import { getRecap, startPlay, updatePlay } from '../services/plays'
 import { requireInt, requireRecord } from '../services/validate'
 import { broadcast, handle } from './register'
 
@@ -159,6 +160,10 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   handle('loudness:save', (req) => saveLoudness(db, req))
   handle('loudness:get', (req) => getLoudness(db, req))
   handle('loudness:stats', () => loudnessStats(db))
+
+  handle('plays:start', (req) => startPlay(db, req))
+  handle('plays:update', (req) => updatePlay(db, req))
+  handle('recap:get', (req) => getRecap(db, req))
 
   handle('update:status', () => getUpdateStatus())
   handle('update:check', () => checkForUpdates())

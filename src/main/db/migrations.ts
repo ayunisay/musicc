@@ -140,5 +140,24 @@ export const MIGRATIONS: readonly Migration[] = [
         CHECK (fp_a < fp_b)
       ) WITHOUT ROWID;
     `
+  },
+  {
+    // Riwayat putar untuk Rekap (di luar roadmap) — docs/specs/rekap.md
+    // Per fingerprint, tanpa foreign key: riwayat tetap ada walau lagunya keluar dari pustaka.
+    // title/artist = catatan saat diputar, dipakai bila lagunya sudah tidak ada.
+    version: 6,
+    name: 'plays',
+    up: /* sql */ `
+      CREATE TABLE plays (
+        id          INTEGER PRIMARY KEY,
+        fingerprint TEXT    NOT NULL,
+        title       TEXT    NOT NULL,
+        artist      TEXT    NOT NULL,
+        started_at  INTEGER NOT NULL,
+        listened_ms INTEGER NOT NULL
+      );
+      CREATE INDEX idx_plays_started     ON plays(started_at);
+      CREATE INDEX idx_plays_fingerprint ON plays(fingerprint);
+    `
   }
 ]

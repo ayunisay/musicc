@@ -13,6 +13,7 @@ import { ArtistView } from './views/ArtistView'
 import { DuplicatesView } from './views/DuplicatesView'
 import { LikedView } from './views/LikedView'
 import { PlaylistView } from './views/PlaylistView'
+import { RecapView } from './views/RecapView'
 import { SettingsView } from './views/SettingsView'
 import { TracksView } from './views/TracksView'
 
@@ -30,6 +31,8 @@ function renderView(v: View): React.JSX.Element {
       return <LikedView />
     case 'duplicates':
       return <DuplicatesView />
+    case 'recap':
+      return <RecapView />
     case 'settings':
       return <SettingsView />
   }

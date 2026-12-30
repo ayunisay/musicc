@@ -143,3 +143,32 @@ export interface DuplicateGroup {
   kind: 'exact' | 'similar'
   tracks: DuplicateTrack[]
 }
+
+export interface RecapTrack {
+  title: string
+  artist: string
+  plays: number
+  listenedMs: number
+  /** null = lagunya sudah tidak ada di pustaka. */
+  track: TrackRow | null
+}
+
+export interface RecapArtist {
+  name: string
+  artistId: number | null
+  plays: number
+  listenedMs: number
+}
+
+/** Rekap putaran dalam satu rentang waktu. */
+export interface Recap {
+  /** Putaran pertama yang pernah tercatat (semua waktu), untuk pilihan tahun. */
+  firstPlayedAt: number | null
+  plays: number
+  listenedMs: number
+  trackCount: number
+  /** Jam (0–23, waktu lokal) dengan waktu dengar terbanyak. */
+  favoriteHour: number | null
+  topTracks: RecapTrack[]
+  topArtists: RecapArtist[]
+}

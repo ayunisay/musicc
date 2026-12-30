@@ -266,6 +266,12 @@ export function forgetTrashed(
       )
     }
 
+    // Riwayat putar (Rekap) ikut pindah, supaya hitungan lagu yang sama tidak terpecah.
+    db.prepare(
+      `UPDATE plays SET fingerprint = (SELECT fingerprint FROM tracks WHERE id = @keepId)
+       WHERE fingerprint = (SELECT fingerprint FROM tracks WHERE id = @trackId)`
+    ).run({ trackId, keepId })
+
     db.prepare('DELETE FROM tracks WHERE id = ?').run(trackId)
     pruneOrphans(db)
     compactPlaylists(db, changedPlaylistIds, now)

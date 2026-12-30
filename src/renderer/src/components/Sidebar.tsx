@@ -1,4 +1,14 @@
-import { Copy, Heart, ListMusic, Music, Plus, Settings, Users, type LucideIcon } from 'lucide-react'
+import {
+  Copy,
+  Heart,
+  ListMusic,
+  Music,
+  Plus,
+  Settings,
+  Sparkles,
+  Users,
+  type LucideIcon
+} from 'lucide-react'
 import { useDuplicateCount } from '../duplicates'
 import { openMenu } from '../menu'
 import { goRoot, rootOf, useView, type View } from '../nav'
@@ -7,7 +17,8 @@ import { playlistActionEntries } from '../trackMenu'
 
 const ITEMS: { name: View['name']; label: string; icon: LucideIcon }[] = [
   { name: 'tracks', label: 'Lagu', icon: Music },
-  { name: 'artists', label: 'Artis', icon: Users }
+  { name: 'artists', label: 'Artis', icon: Users },
+  { name: 'recap', label: 'Rekap', icon: Sparkles }
 ]
 
 export function Sidebar(): React.JSX.Element {

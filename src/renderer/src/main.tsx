@@ -9,6 +9,7 @@ import { installMediaSession } from './mediaSession'
 import { startLoudnessAnalyzer } from './loudness'
 import { installTrayBridge } from './trayBridge'
 import { startDuplicateWatch } from './duplicates'
+import { startTrackColor } from './trackColor'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
 engine.warmUp()
 installMediaSession(engine, player)
 installTrayBridge(engine, player)
+void startTrackColor()
 void player.restore()
 void startLoudnessAnalyzer()
 startDuplicateWatch()

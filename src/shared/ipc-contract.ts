@@ -136,6 +136,9 @@ export interface InvokeContract {
   'settings:setNormalize': { req: { enabled: boolean }; res: boolean }
   /** Tombol X: sembunyikan ke tray (bawaan) atau tutup Musicc. */
   'settings:getCloseToTray': { req: void; res: boolean }
+  /** Warna app mengikuti lagu yang diputar. */
+  'settings:getTrackColor': { req: void; res: boolean }
+  'settings:setTrackColor': { req: { enabled: boolean }; res: boolean }
   'settings:setCloseToTray': { req: { enabled: boolean }; res: boolean }
   /** Lagu dobel. */
   'duplicates:list': { req: void; res: DuplicateGroup[] }
@@ -225,6 +228,8 @@ const INVOKE_CHANNELS: Record<InvokeChannel, true> = {
   'settings:setTheme': true,
   'settings:getNormalize': true,
   'settings:getCloseToTray': true,
+  'settings:getTrackColor': true,
+  'settings:setTrackColor': true,
   'settings:setCloseToTray': true,
   'tray:setPlayback': true,
   'duplicates:list': true,

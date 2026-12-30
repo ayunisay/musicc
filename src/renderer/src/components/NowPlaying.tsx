@@ -13,6 +13,7 @@ import {
   VolumeX
 } from 'lucide-react'
 import { useState } from 'react'
+import { hueFromText } from '../../../shared/trackColor'
 import { engine } from '../audio/engine'
 import { player } from '../audio/player'
 import { usePlayer } from '../audio/usePlayer'
@@ -51,6 +52,7 @@ export function NowPlaying(): React.JSX.Element {
                 coverKey={track.coverKey}
                 size={52}
                 label={track.albumTitle ?? ''}
+                hue={hueFromText(track.title, track.artistName)}
               />
             </div>
             <div className="np-text">

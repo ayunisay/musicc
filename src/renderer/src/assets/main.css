@@ -48,6 +48,40 @@
   }
 }
 
+/* Warna ikut lagu: trackColor.ts mengisi --track-hue. Terang & pekat dikunci agar teks terbaca. */
+@property --track-hue {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 260;
+}
+
+:root[data-track-color] {
+  --bg: oklch(0.985 0.008 var(--track-hue));
+  --bg-side: oklch(0.955 0.024 var(--track-hue));
+  --bg-elev: oklch(0.995 0.004 var(--track-hue));
+  --bg-active: oklch(0.45 0.13 var(--track-hue) / 11%);
+  --border: oklch(0.89 0.025 var(--track-hue));
+  --accent: oklch(0.45 0.13 var(--track-hue));
+  transition: --track-hue 0.7s ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-track-color] {
+    --bg: oklch(0.19 0.018 var(--track-hue));
+    --bg-side: oklch(0.235 0.034 var(--track-hue));
+    --bg-elev: oklch(0.27 0.03 var(--track-hue));
+    --bg-active: oklch(0.78 0.12 var(--track-hue) / 17%);
+    --border: oklch(0.33 0.035 var(--track-hue));
+    --accent: oklch(0.78 0.12 var(--track-hue));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-track-color] {
+    transition: none;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -326,6 +360,16 @@ input[type='range'] {
   display: grid;
   place-items: center;
   color: var(--fg-muted);
+}
+
+/* Lagu tanpa cover: kotak berwarna sesuai lagunya. */
+:root[data-track-color] .cover.placeholder.tinted {
+  background: linear-gradient(
+    135deg,
+    oklch(0.62 0.14 var(--cover-hue)),
+    oklch(0.42 0.12 calc(var(--cover-hue) + 40))
+  );
+  color: #ffffff;
 }
 
 /* ---------- tabel lagu ---------- */

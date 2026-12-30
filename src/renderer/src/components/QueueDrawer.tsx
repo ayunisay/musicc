@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { upcoming } from '../../../shared/queue'
+import { hueFromText } from '../../../shared/trackColor'
 import { player } from '../audio/player'
 import { usePlayer } from '../audio/usePlayer'
 import { formatTime } from '../format'
@@ -43,7 +44,12 @@ export function QueueDrawer(): React.JSX.Element {
         <>
           <h3 className="muted">Sedang diputar</h3>
           <div className="queue-item current">
-            <Cover albumId={current.albumId} coverKey={current.coverKey} size={40} />
+            <Cover
+              albumId={current.albumId}
+              coverKey={current.coverKey}
+              size={40}
+              hue={hueFromText(current.title, current.artistName)}
+            />
             <span className="q-text">
               <span className="q-title">{current.title}</span>
               <span className="muted">{current.artistName}</span>
@@ -78,7 +84,12 @@ export function QueueDrawer(): React.JSX.Element {
                   onClick={() => player.jumpTo(item.uid)}
                   title="Putar sekarang"
                 >
-                  <Cover albumId={t?.albumId ?? null} coverKey={t?.coverKey ?? null} size={40} />
+                  <Cover
+                    albumId={t?.albumId ?? null}
+                    coverKey={t?.coverKey ?? null}
+                    size={40}
+                    hue={t && hueFromText(t.title, t.artistName)}
+                  />
                   <span className="q-text">
                     <span className="q-title">{t?.title ?? `#${item.trackId}`}</span>
                     <span className="muted">{t?.artistName ?? ''}</span>

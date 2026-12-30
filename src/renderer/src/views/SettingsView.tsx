@@ -6,6 +6,7 @@ import { askConfirm } from '../dialog'
 import { bumpLibraryVersion, useLibraryVersion } from '../library'
 import { useIpc } from '../useIpc'
 import { loudnessAnalyzer, setNormalizeEnabled, useNormalizeEnabled } from '../loudness'
+import { setTrackColorEnabled, useTrackColorEnabled } from '../trackColor'
 import { checkForUpdates, installUpdate, useUpdateStatus } from '../updates'
 
 type ScanProgress = EventContract['library:scanProgress']
@@ -170,6 +171,8 @@ export function SettingsView(): React.JSX.Element {
           : 'Dipilih manual; pengaturan Windows diabaikan.'}
       </p>
 
+      <TrackColorSection onError={setError} />
+
       <h2>Jendela</h2>
       <CloseToTraySection onError={setError} />
 
@@ -179,6 +182,37 @@ export function SettingsView(): React.JSX.Element {
       <h2>Pembaruan</h2>
       <UpdateSection appVersion={appVersion} />
     </section>
+  )
+}
+
+/** Sakelar warna app mengikuti lagu yang diputar. */
+function TrackColorSection({ onError }: { onError: (msg: string) => void }): React.JSX.Element {
+  const enabled = useTrackColorEnabled()
+  return (
+    <>
+      <div className="theme-choice" role="group" aria-label="Warna ikut lagu">
+        {[
+          { value: true, label: 'Warna ikut lagu' },
+          { value: false, label: 'Warna tetap' }
+        ].map((o) => (
+          <button
+            key={o.label}
+            className={enabled === o.value ? 'toggle on' : 'toggle'}
+            aria-pressed={enabled === o.value}
+            disabled={enabled === null}
+            onClick={() => setTrackColorEnabled(o.value).catch((e: Error) => onError(e.message))}
+            data-track-color-choice={o.value ? 'on' : 'off'}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {enabled === false
+          ? 'Musicc selalu memakai warna biru bawaan.'
+          : 'Tiap lagu punya warnanya sendiri, diambil dari cover, atau dari judul dan artis bila tanpa cover.'}
+      </p>
+    </>
   )
 }
 

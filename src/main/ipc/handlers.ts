@@ -5,7 +5,7 @@ import { AppError } from '../errors'
 import type { LibraryScanner } from '../scanner/manager'
 import { addFolder, folderPlaylistUsage, listFolders, removeFolder } from '../services/library'
 import { loadQueue, saveQueue } from '../services/queue'
-import { getTheme, setTheme } from '../services/theme'
+import { getTheme, getTrackColor, setTheme, setTrackColor } from '../services/theme'
 import { getLyrics } from '../services/lyrics'
 import { readEmbeddedLyrics } from '../scanner/meta'
 import { getArtist, listArtists } from '../services/artists'
@@ -172,6 +172,8 @@ export function registerIpcHandlers(db: DB, scanner: LibraryScanner): void {
   })
   handle('settings:getNormalize', () => getNormalize(db))
   handle('settings:setNormalize', (req) => setNormalize(db, req))
+  handle('settings:getTrackColor', () => getTrackColor(db))
+  handle('settings:setTrackColor', (req) => setTrackColor(db, req))
   handle('settings:getCloseToTray', () => getCloseToTray(db))
   handle('settings:setCloseToTray', (req) => setCloseToTray(db, req))
   handle('tray:setPlayback', (req) => setTrayPlayback(parseTrayPlayback(req)))
